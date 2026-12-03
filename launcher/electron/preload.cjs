@@ -1,0 +1,1 @@
+const {contextBridge,ipcRenderer}=require("electron");contextBridge.exposeInMainWorld("kafen",{loadProfile:()=>ipcRenderer.invoke("profile:load"),saveProfile:d=>ipcRenderer.invoke("profile:save",d),chooseJava:()=>ipcRenderer.invoke("java:choose"),openOfficialMinecraft:()=>ipcRenderer.invoke("minecraft:open-official"),openMinecraftSite:()=>ipcRenderer.invoke("external:open")});

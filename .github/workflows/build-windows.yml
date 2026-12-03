@@ -18,15 +18,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: launcher/package-lock.json
       - run: npm install --no-audit --no-fund
       - run: npm run build:win
-        env:
-          KAFEN_MICROSOFT_CLIENT_ID: ''
       - uses: actions/upload-artifact@v4
         with:
           name: KAFEN-Windows-Installer
           path: launcher/release/*.exe
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30

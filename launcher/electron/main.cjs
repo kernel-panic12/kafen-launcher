@@ -1,0 +1,10 @@
+const {app,BrowserWindow,ipcMain,dialog,shell}=require("electron");
+const path=require("node:path"),fs=require("node:fs"),os=require("node:os");
+function createWindow(){const win=new BrowserWindow({width:1120,height:740,minWidth:860,minHeight:600,backgroundColor:"#090711",title:"KAFEN Launcher",webPreferences:{preload:path.join(__dirname,"preload.cjs"),contextIsolation:true,nodeIntegration:false}});win.loadFile(path.join(__dirname,"../renderer/index.html"));}
+app.whenReady().then(()=>{createWindow();app.on("activate",()=>{if(BrowserWindow.getAllWindows().length===0)createWindow();});});
+app.on("window-all-closed",()=>{if(process.platform!=="darwin")app.quit();});
+ipcMain.handle("profile:load",()=>{const f=path.join(app.getPath("userData"),"profile.json");try{return JSON.parse(fs.readFileSync(f,"utf8"));}catch{return{nickname:"Guest",javaPath:"",ram:4096};}});
+ipcMain.handle("profile:save",(_e,data)=>{fs.writeFileSync(path.join(app.getPath("userData"),"profile.json"),JSON.stringify(data,null,2),"utf8");return true;});
+ipcMain.handle("java:choose",async()=>{const r=await dialog.showOpenDialog({title:"Выбери Java",properties:["openFile"],filters:process.platform==="win32"?[{name:"Java",extensions:["exe"]}]:[{name:"All files",extensions:["*"]}]});return r.canceled?"":r.filePaths[0];});
+ipcMain.handle("minecraft:open-official",async()=>{const c=process.platform==="win32"?[path.join(os.homedir(),"AppData/Local/Programs/Minecraft Launcher/MinecraftLauncher.exe"),path.join(os.homedir(),"AppData/Roaming/.minecraft/MinecraftLauncher.exe")]:process.platform==="darwin"?["/Applications/Minecraft.app"]:["/usr/bin/minecraft-launcher","/usr/share/minecraft-launcher/minecraft-launcher"];for(const p of c){if(fs.existsSync(p)){await shell.openPath(p);return{ok:true};}}return{ok:false,message:"Официальный Minecraft Launcher не найден. Установи его с minecraft.net."};});
+ipcMain.handle("external:open",()=>shell.openExternal("https://www.minecraft.net/"));

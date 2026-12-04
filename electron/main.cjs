@@ -236,7 +236,7 @@ async function installVersion(id,profileId="default"){
   sendProgress({versionId:id,phase:"done",percent:100,message:"Minecraft "+id+" установлен."});return{versionId:id,gameDir:game};
  }finally{activeInstall=false}
 }
-async function launchVersion({versionId,username,javaPath,profileId="default"}){
+async function launchVersion({versionId,username,javaPath,profileId="default",memoryMb=4096}){
  assertVersionId(versionId);
  if(runningGame&&!runningGame.killed)throw new Error("Minecraft уже запущен.");
  await requireProfile(profileId);
@@ -262,7 +262,7 @@ async function launchVersion({versionId,username,javaPath,profileId="default"}){
  const userProperties=authenticated ? "[]" : "{}", assets=path.join(game,"assets"),natives=path.join(nativeVersionDir,"natives"),cp=[];
  for(const lib of meta.libraries||[]){if(!allowed(lib.rules))continue;const a=lib.downloads?.artifact;if(a)cp.push(safeChild(path.join(game,"libraries"),a.path));else if(lib.name){const[g,n,v,c]=lib.name.split(":");cp.push(path.join(game,"libraries",g.replace(/\./g,"/"),n,v,(c?n+"-"+v+"-"+c:n+"-"+v)+".jar"))}}
  const sep=path.delimiter,classpath=[...cp,jar].join(sep),vars={auth_player_name:name,version_name:versionId,game_directory:game,assets_root:assets,assets_index_name:meta.assets||meta.assetIndex?.id||"legacy",auth_uuid:uuid,auth_access_token:accessToken,auth_session:"token:"+accessToken,user_properties:userProperties,auth_properties:"{}",game_assets:assets,clientid:"",auth_xuid:authenticated?.xuid||"",user_type:userType,version_type:meta.type||"release",natives_directory:natives,launcher_name:"KAFEN",launcher_version:"0.6.0-dev",classpath,classpath_separator:sep};
- const features={is_demo_user:false,has_custom_resolution:false},args=[];
+ const memory=Number(memoryMb);if(!Number.isInteger(memory)||memory<512||memory>16384)throw new Error("Выделение памяти должно быть от 512 до 16384 МБ.");\n const features={is_demo_user:false,has_custom_resolution:false},args=["-Xms512M","-Xmx"+memory+"M"];
  if(Array.isArray(meta.arguments?.jvm))for(const x of meta.arguments.jvm)args.push(...argValues(x,features,vars));else args.push("-Djava.library.path="+natives);
  args.push("-cp",classpath,meta.mainClass||"net.minecraft.client.main.Main");
  if(Array.isArray(meta.arguments?.game))for(const x of meta.arguments.game)args.push(...argValues(x,features,vars));

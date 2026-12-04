@@ -28,3 +28,12 @@ footer{padding:28px 0 8px;color:#766987;font-size:11px}
 .progress-wrap{margin:12px 0;color:#bda8da;font-size:11px}
 .progress-track{height:7px;background:#2b1e3d;border-radius:20px;overflow:hidden;margin-bottom:7px}
 .progress-fill{height:100%;background:linear-gradient(90deg,#8c4bd0,#c18bff);transition:width .2s}
+
+
+.account-panel{border:1px solid #4a3470;border-radius:10px;padding:13px;margin:18px 0;background:#0e0a18}
+.account-name{display:block;font-size:17px;margin-top:10px;color:#fff;overflow-wrap:anywhere}
+.account-state{color:#9ce7c0!important}
+.login-code{display:grid;gap:5px;padding:12px;margin-top:12px;border:1px dashed #a879f0;border-radius:9px;background:#170f25;text-align:center}
+.login-code small{font-size:10px;color:#bda8da}
+.login-code strong{font-size:27px;letter-spacing:.15em;color:#e2caff}
+.secondary-action:disabled{opacity:.45;cursor:not-allowed}

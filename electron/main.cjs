@@ -63,8 +63,19 @@ async function launchVersion({versionId,username,javaPath}){
  if(Array.isArray(meta.arguments?.game))for(const x of meta.arguments.game)args.push(...argValues(x,features,vars));
  else if(meta.minecraftArguments)args.push(...meta.minecraftArguments.split(" ").map(x=>sub(x,vars)));
  else args.push("--username",name,"--version",versionId,"--gameDir",game,"--assetsDir",assets,"--assetIndex",vars.assets_index_name,"--uuid",uuid,"--accessToken","0","--userType","legacy");
- const java=javaPath?.trim()||"java";await execFileAsync(java,["-version"],{windowsHide:true});
- const child=spawn(java,args,{cwd:game,windowsHide:true,stdio:"ignore"});runningGame=child;child.on("exit",()=>{if(runningGame===child)runningGame=null});return{started:true,versionId,username:name};
+ const java=javaPath?.trim()||"java";
+ const javaInfo=await execFileAsync(java,["-version"],{windowsHide:true});
+ const javaText=(javaInfo.stderr||"")+" "+(javaInfo.stdout||"");
+ const match=javaText.match(/version "?(?:1\\.)?(\\d+)/i);
+ const actualMajor=match?Number(match[1]):0, requiredMajor=Number(meta.javaVersion?.major||0);
+ if(requiredMajor&&actualMajor&&actualMajor<requiredMajor)throw new Error("Для Minecraft "+versionId+" нужна Java "+requiredMajor+" или новее. Найдена Java "+actualMajor+".");
+ const logsDir=path.join(game,"logs");await fsp.mkdir(logsDir,{recursive:true});
+ const logStream=fs.createWriteStream(path.join(logsDir,"kafen-latest.log"),{flags:"w"});
+ const child=spawn(java,args,{cwd:game,windowsHide:true,stdio:["ignore",logStream,logStream]});
+ runningGame=child;
+ child.on("exit",()=>{logStream.end();if(runningGame===child)runningGame=null});
+ child.on("error",()=>{logStream.end();if(runningGame===child)runningGame=null});
+ return{started:true,versionId,username:name};
 }
 function createWindow(){mainWindow=new BrowserWindow({width:1200,height:820,minWidth:850,minHeight:620,backgroundColor:"#080610",webPreferences:{preload:path.join(__dirname,"preload.cjs"),contextIsolation:true,nodeIntegration:false,sandbox:true}});const u=process.env.VITE_DEV_SERVER_URL;if(u)mainWindow.loadURL(u);else mainWindow.loadFile(path.join(__dirname,"..","dist","index.html"))}
 ipcMain.handle("minecraft:install",(_e,id)=>installVersion(String(id)));

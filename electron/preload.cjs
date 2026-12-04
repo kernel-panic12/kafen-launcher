@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld("kafen",{
  toggleMod:args=>ipcRenderer.invoke("mods:toggle",args),
  removeMod:args=>ipcRenderer.invoke("mods:remove",args),
  installVersion:args=>ipcRenderer.invoke("minecraft:install",args),
+ installLoader:args=>ipcRenderer.invoke("minecraft:install-loader",args),
  launchVersion:args=>ipcRenderer.invoke("minecraft:launch",args),
  getInstalledVersions:profileId=>ipcRenderer.invoke("minecraft:installed",profileId),
  checkJava:p=>ipcRenderer.invoke("minecraft:java-check",p),

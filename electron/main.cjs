@@ -154,9 +154,9 @@ async function installLoader({profileId="default",minecraftVersion,loader,javaPa
  await requireProfile(profileId);
  const game=profileGameDir(profileId);
  await installVersion(minecraftVersion,profileId);
- const javaExecutable=String(javaPath||"java").trim()||"java";
+ let javaExecutable=String(javaPath||"java").trim()||"java";
  const javaCheck=await execFileAsync(javaExecutable,["-version"],{windowsHide:true}).catch(()=>null);
- if(loader==="forge"&&!javaCheck)throw new Error("Для установки Forge нужна установленная Java. Укажи Java и повтори установку.");
+ if(loader==="forge"&&!javaCheck){const runtime=await installJavaForVersion(minecraftVersion);javaExecutable=runtime.path;}
  let loaderVersion,meta,versionId;
  if(loader==="fabric"||loader==="quilt"){
   const api=loader==="fabric"?"https://meta.fabricmc.net/v2/versions/loader/":"https://meta.quiltmc.org/v3/versions/loader/";

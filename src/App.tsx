@@ -5,10 +5,15 @@ import type { MinecraftVersion } from "./services/minecraftVersions";
 type Progress = { versionId: string; phase: string; percent: number; message: string };
 type Account = { name: string; id: string };
 type UpdateStatus = { event: string; version?: string; percent?: number; message?: string };
+type Profile = { id: string; name: string; createdAt: string };
 
 export default function App() {
   const [selected, setSelected] = useState<MinecraftVersion | null>(null);
   const [installed, setInstalled] = useState<string[]>([]);
+  const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [profileId, setProfileId] = useState("default");
+  const [newProfileName, setNewProfileName] = useState("");
+  const [profileBusy, setProfileBusy] = useState(false);
   const [username, setUsername] = useState("KafenPlayer");
   const [javaPath, setJavaPath] = useState("");
   const [progress, setProgress] = useState<Progress | null>(null);
@@ -24,19 +29,20 @@ export default function App() {
   const desktop = Boolean(window.kafen);
 
   async function refreshInstalled() {
-    if (window.kafen) setInstalled(await window.kafen.getInstalledVersions());
+    if (window.kafen) setInstalled(await window.kafen.getInstalledVersions(profileId));
   }
 
   useEffect(() => {
-    void refreshInstalled();
     if (!window.kafen) return;
+    void window.kafen.getProfiles().then(setProfiles).catch(e => setError(String(e)));
+    void refreshInstalled();
     const stopProgress = window.kafen.onProgress(setProgress);
     const stopUpdates = window.kafen.onUpdateStatus(setUpdateStatus);
     void window.kafen.getMicrosoftAccount()
       .then(setAccount)
       .catch(() => setLoginMessage("Сохранённую сессию не удалось восстановить. Войди снова."));
     return () => { stopProgress(); stopUpdates(); };
-  }, []);
+  }, [profileId]);
 
   async function install(version: MinecraftVersion) {
     if (!window.kafen) {
@@ -48,7 +54,7 @@ export default function App() {
     setError("");
     setNotice("Подготавливаем установку " + version.id + "…");
     try {
-      await window.kafen.installVersion(version.id);
+      await window.kafen.installVersion({ versionId: version.id, profileId });
       await refreshInstalled();
       setNotice("Minecraft " + version.id + " установлен. Проверь Java и нажми «Играть».");
     } catch (e) {
@@ -56,6 +62,31 @@ export default function App() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function addProfile() {
+    if (!window.kafen) return;
+    setProfileBusy(true); setError("");
+    try {
+      const profile = await window.kafen.createProfile(newProfileName);
+      setProfiles(current => [...current, profile]);
+      setNewProfileName(""); setProfileId(profile.id); setSelected(null);
+      setNotice("Профиль «" + profile.name + "» создан. Установи для него нужную версию Minecraft.");
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    finally { setProfileBusy(false); }
+  }
+
+  async function removeProfile() {
+    if (!window.kafen || profileId === "default") return;
+    const profile = profiles.find(p => p.id === profileId);
+    if (!profile || !window.confirm("Удалить профиль «" + profile.name + "» вместе со всеми его игровыми файлами?")) return;
+    setProfileBusy(true); setError("");
+    try {
+      const next = await window.kafen.deleteProfile(profileId);
+      setProfiles(next); setProfileId("default"); setSelected(null);
+      setNotice("Профиль удалён.");
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    finally { setProfileBusy(false); }
   }
 
   async function loginMicrosoft() {
@@ -116,7 +147,7 @@ export default function App() {
     setBusy(true);
     setError("");
     try {
-      const result = await window.kafen.launchVersion({ versionId: selected.id, username, javaPath });
+      const result = await window.kafen.launchVersion({ versionId: selected.id, username, javaPath, profileId });
       setNotice("Запуск Minecraft " + result.versionId + " выполнен для " + result.username + ".");
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -146,6 +177,18 @@ export default function App() {
         <p className="intro">Официальный каталог Minecraft Java Edition: от релизов 1.0 до актуальных версий, включая снапшоты и старые Beta/Alpha.</p>
       </section>
       {desktop && <section style={{margin:"18px auto",maxWidth:1180,padding:"16px 20px",border:"1px solid #8b5cf655",borderRadius:14,background:"#151020"}} aria-live="polite"><div className="eyebrow">ОБНОВЛЕНИЯ KAFEN</div><p style={{margin:"8px 0",color:"#d9c9ee"}}>{updateStatus.event==="checking"?"Проверяем наличие обновлений…":updateStatus.event==="available"?"Доступна новая версия "+(updateStatus.version||"")+".":updateStatus.event==="download-progress"?"Загрузка обновления: "+(updateStatus.percent??0)+"%":updateStatus.event==="downloaded"?"Обновление "+(updateStatus.version||"")+" загружено. Перезапусти KAFEN для установки.":updateStatus.event==="not-available"?"У тебя последняя версия KAFEN.":updateStatus.event==="error"?"Не удалось проверить/загрузить обновление: "+(updateStatus.message||"ошибка"):"KAFEN может проверять обновления и устанавливать их после подтверждения."}</p><div style={{display:"flex",gap:10,flexWrap:"wrap"}}><button className="secondary-action" onClick={()=>void window.kafen!.checkForUpdates().catch(e=>setUpdateStatus({event:"error",message:String(e)}))}>Проверить обновления</button>{updateStatus.event==="available"&&<button className="primary-action" onClick={()=>void window.kafen!.downloadUpdate().catch(e=>setUpdateStatus({event:"error",message:String(e)}))}>Скачать обновление</button>}{updateStatus.event==="downloaded"&&<button className="primary-action" onClick={()=>void window.kafen!.installUpdate()}>Перезапустить и установить</button>}</div></section>}
+      {desktop && <section className="profiles-panel">
+        <div className="profiles-heading"><div><span className="eyebrow">УПРАВЛЕНИЕ СБОРКАМИ</span><h2>Профили Minecraft</h2><p>У каждого профиля свои версии, библиотеки, ресурсы и игровые файлы.</p></div><span className="profile-count">{profiles.length}/12</span></div>
+        <div className="profile-controls">
+          <label className="profile-select-label">Активный профиль
+            <select className="text-field" value={profileId} disabled={profileBusy} onChange={e => { setProfileId(e.target.value); setSelected(null); setError(""); }}>
+              {profiles.map(profile => <option key={profile.id} value={profile.id}>{profile.name}{profile.id === "default" ? " · основной" : ""}</option>)}
+            </select>
+          </label>
+          <div className="profile-create"><input className="text-field" value={newProfileName} maxLength={32} onChange={e => setNewProfileName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") void addProfile(); }} placeholder="Название нового профиля" aria-label="Название нового профиля" /><button className="secondary-action" disabled={profileBusy || newProfileName.trim().length < 2 || profiles.length >= 12} onClick={() => void addProfile()}>＋ Создать</button></div>
+          {profileId !== "default" && <button className="profile-delete" disabled={profileBusy} onClick={() => void removeProfile()}>Удалить профиль и его файлы</button>}
+        </div>
+      </section>}
       <section className="workspace">
         <MinecraftVersionPicker selectedVersion={selected?.id} installedVersions={installed} onSelect={setSelected} onInstall={install} />
         <aside className="selection-card">

@@ -2,7 +2,17 @@
 
 **KAFEN Launcher** is a Minecraft Java launcher project for Windows 10/11 and Linux, with a purple-neon interface and a free core experience.
 
-## Planned capabilities
+## Implemented in the current development source
+
+- Official Mojang version catalogue (releases, snapshots, old beta and alpha)
+- Electron desktop shell for Windows/Linux development
+- Download of client JAR, libraries, native archives and indexed assets
+- SHA-1 verification of downloaded files
+- Local offline profile launch for single-player use
+- Java availability/version check and local launch log
+- Install progress and installed-version detection
+
+## Planned / incomplete capabilities
 
 - Microsoft account sign-in (requires a configured Microsoft application)
 - Vanilla Minecraft installation and launch
@@ -14,7 +24,7 @@
 
 ## Repository status
 
-The source project and website are being added. Builds and real Microsoft sign-in / game launch still require testing on supported systems. No installer or public website should be considered released until its build and deployment checks pass.
+The source project and website are being added. The installer and offline launch core are implemented in source but have not yet been verified on clean Windows/Linux machines. Microsoft/Xbox/Minecraft account authentication and entitlement checks are not implemented. No installer or public website should be considered released until its build and deployment checks pass.
 
 ## Build
 

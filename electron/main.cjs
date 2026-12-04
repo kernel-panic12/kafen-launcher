@@ -1,0 +1,74 @@
+const { app, BrowserWindow, ipcMain } = require("electron");
+const path = require("node:path");
+const fs = require("node:fs");
+const fsp = require("node:fs/promises");
+const crypto = require("node:crypto");
+const { pipeline } = require("node:stream/promises");
+const { Readable, Writable } = require("node:stream");
+const { spawn, execFile } = require("node:child_process");
+const { promisify } = require("node:util");
+const extract = require("extract-zip");
+const execFileAsync = promisify(execFile);
+let mainWindow, activeInstall = false, runningGame = null;
+const ROOT = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
+function sendProgress(p){if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send("minecraft:progress",p)}
+function safeChild(base,child){const p=path.resolve(base,child);if(p!==base&&!p.startsWith(base+path.sep))throw new Error("Некорректный путь файла.");return p}
+async function hashFile(file){const h=crypto.createHash("sha1");await pipeline(fs.createReadStream(file),new Writable({write(c,e,cb){h.update(c);cb()}}));return h.digest("hex")}
+async function downloadFile(url,dest,sha1){await fsp.mkdir(path.dirname(dest),{recursive:true});try{const s=await fsp.stat(dest);if(s.size>0&&(!sha1||await hashFile(dest)===sha1))return}catch{}const r=await fetch(url);if(!r.ok||!r.body)throw new Error("Загрузка не удалась: HTTP "+r.status+" — "+url);const tmp=dest+".part";await pipeline(Readable.fromWeb(r.body),fs.createWriteStream(tmp));if(sha1&&await hashFile(tmp)!==sha1){await fsp.rm(tmp,{force:true});throw new Error("SHA-1 не совпадает: "+path.basename(dest))}await fsp.rename(tmp,dest)}
+function osName(){return process.platform==="win32"?"windows":process.platform==="darwin"?"osx":"linux"}
+function allowed(rules,features={}){if(!rules)return true;let ok=false;for(const r of rules){let match=!r.os||!r.os.name||r.os.name===osName();if(r.features)for(const [k,v] of Object.entries(r.features))if(features[k]!==v)match=false;if(match)ok=r.action==="allow"}return ok}
+function offlineUuid(name){const b=crypto.createHash("md5").update("OfflinePlayer:"+name).digest();b[6]=(b[6]&15)|48;b[8]=(b[8]&63)|128;const h=b.toString("hex");return h.slice(0,8)+"-"+h.slice(8,12)+"-"+h.slice(12,16)+"-"+h.slice(16,20)+"-"+h.slice(20)}
+function sub(s,v){return String(s).replace(/\$\{([^}]+)\}/g,(_,k)=>v[k]??"")}
+function argValues(item,features,vars){if(typeof item==="string")return[sub(item,vars)];if(!allowed(item.rules,features))return[];const v=Array.isArray(item.value)?item.value:[item.value];return v.map(x=>sub(x,vars))}
+async function metadataFor(id){const m=await(await fetch(ROOT)).json();const entry=m.versions.find(x=>x.id===id);if(!entry)throw new Error("Версия не найдена в каталоге Mojang.");const r=await fetch(entry.url);if(!r.ok)throw new Error("Не удалось получить JSON версии.");return r.json()}
+async function installVersion(id){
+ if(activeInstall)throw new Error("Установка уже выполняется.");activeInstall=true;
+ try{
+  const game=path.join(app.getPath("userData"),"minecraft"),vdir=path.join(game,"versions",id),libs=path.join(game,"libraries"),assets=path.join(game,"assets");
+  await Promise.all([fsp.mkdir(vdir,{recursive:true}),fsp.mkdir(libs,{recursive:true}),fsp.mkdir(assets,{recursive:true})]);
+  sendProgress({versionId:id,phase:"metadata",percent:1,message:"Получаем метаданные Mojang…"});
+  const meta=await metadataFor(id);await fsp.writeFile(path.join(vdir,id+".json"),JSON.stringify(meta,null,2));
+  const tasks=[],nativeTasks=[],classPath=[];
+  if(!meta.downloads?.client?.url)throw new Error("У Mojang нет доступного client JAR для этой версии.");
+  tasks.push({url:meta.downloads.client.url,dest:path.join(vdir,id+".jar"),sha1:meta.downloads.client.sha1,label:"Клиент Minecraft"});
+  const nativeDir=path.join(vdir,"natives");await fsp.mkdir(nativeDir,{recursive:true});
+  const os=osName(),arch=process.arch==="ia32"?"32":"64";
+  for(const lib of meta.libraries||[]){
+   if(!allowed(lib.rules))continue;
+   const d=lib.downloads||{};
+   if(d.artifact){const a=d.artifact,p=safeChild(libs,a.path);tasks.push({url:a.url,dest:p,sha1:a.sha1,label:"Библиотека"});classPath.push(p)}
+   else if(lib.name){const [g,n,v,c]=lib.name.split(":");const rel=[g.replace(/\./g,"/"),n,v,c?n+"-"+v+"-"+c+".jar":n+"-"+v+".jar"].join("/");const p=path.join(libs,rel);tasks.push({url:(lib.url||"https://libraries.minecraft.net/")+rel,dest:p,label:"Библиотека"});classPath.push(p)}
+   const key=lib.natives&&lib.natives[os];
+   if(key){const classifier=key.replace("${arch}",arch),a=d.classifiers&&d.classifiers[classifier];if(a){const p=safeChild(libs,a.path);tasks.push({url:a.url,dest:p,sha1:a.sha1,label:"Нативная библиотека"});nativeTasks.push(p)}}
+  }
+  let assetIndexFile=null;
+  if(meta.assetIndex?.url){assetIndexFile=path.join(assets,"indexes",meta.assetIndex.id+".json");tasks.push({url:meta.assetIndex.url,dest:assetIndexFile,sha1:meta.assetIndex.sha1,label:"Индекс ресурсов"})}
+  let done=0;const q=[...tasks],total=q.length;
+  await Promise.all(Array.from({length:6},async()=>{while(q.length){const t=q.shift();await downloadFile(t.url,t.dest,t.sha1);done++;sendProgress({versionId:id,phase:"download",percent:Math.round(4+done/Math.max(total,1)*72),message:t.label+" ("+done+"/"+total+")"})}}));
+  for(const p of nativeTasks)await extract(p,{dir:nativeDir});
+  if(assetIndexFile){const idx=JSON.parse(await fsp.readFile(assetIndexFile,"utf8")),objects=Object.values(idx.objects||{}),aq=[...objects];let ad=0;await Promise.all(Array.from({length:10},async()=>{while(aq.length){const o=aq.shift(),prefix=o.hash.slice(0,2);await downloadFile("https://resources.download.minecraft.net/"+prefix+"/"+o.hash,path.join(assets,"objects",prefix,o.hash),o.hash);ad++;if(ad%40===0||ad===objects.length)sendProgress({versionId:id,phase:"assets",percent:Math.round(78+ad/Math.max(objects.length,1)*21),message:"Ресурсы "+ad+"/"+objects.length})}}))}
+  sendProgress({versionId:id,phase:"done",percent:100,message:"Minecraft "+id+" установлен."});return{versionId:id,gameDir:game};
+ }finally{activeInstall=false}
+}
+async function launchVersion({versionId,username,javaPath}){
+ if(runningGame&&!runningGame.killed)throw new Error("Minecraft уже запущен.");
+ const game=path.join(app.getPath("userData"),"minecraft"),vdir=path.join(game,"versions",versionId),meta=JSON.parse(await fsp.readFile(path.join(vdir,versionId+".json"),"utf8"));
+ const jar=path.join(vdir,versionId+".jar");await fsp.access(jar);
+ const name=String(username||"KafenPlayer").replace(/[^a-zA-Z0-9_]/g,"").slice(0,16)||"KafenPlayer",uuid=offlineUuid(name),assets=path.join(game,"assets"),natives=path.join(vdir,"natives"),cp=[];
+ for(const lib of meta.libraries||[]){if(!allowed(lib.rules))continue;const a=lib.downloads?.artifact;if(a)cp.push(safeChild(path.join(game,"libraries"),a.path));else if(lib.name){const[g,n,v,c]=lib.name.split(":");cp.push(path.join(game,"libraries",g.replace(/\./g,"/"),n,v,(c?n+"-"+v+"-"+c:n+"-"+v)+".jar"))}}
+ const sep=path.delimiter,classpath=[...cp,jar].join(sep),vars={auth_player_name:name,version_name:versionId,game_directory:game,assets_root:assets,assets_index_name:meta.assets||meta.assetIndex?.id||"legacy",auth_uuid:uuid,auth_access_token:"0",clientid:"",auth_xuid:"",user_type:"legacy",version_type:meta.type||"release",natives_directory:natives,launcher_name:"KAFEN",launcher_version:"0.4.2",classpath,classpath_separator:sep};
+ const features={is_demo_user:false,has_custom_resolution:false},args=[];
+ if(Array.isArray(meta.arguments?.jvm))for(const x of meta.arguments.jvm)args.push(...argValues(x,features,vars));else args.push("-Djava.library.path="+natives);
+ args.push("-cp",classpath,meta.mainClass||"net.minecraft.client.main.Main");
+ if(Array.isArray(meta.arguments?.game))for(const x of meta.arguments.game)args.push(...argValues(x,features,vars));
+ else if(meta.minecraftArguments)args.push(...meta.minecraftArguments.split(" ").map(x=>sub(x,vars)));
+ else args.push("--username",name,"--version",versionId,"--gameDir",game,"--assetsDir",assets,"--assetIndex",vars.assets_index_name,"--uuid",uuid,"--accessToken","0","--userType","legacy");
+ const java=javaPath?.trim()||"java";await execFileAsync(java,["-version"],{windowsHide:true});
+ const child=spawn(java,args,{cwd:game,windowsHide:true,stdio:"ignore"});runningGame=child;child.on("exit",()=>{if(runningGame===child)runningGame=null});return{started:true,versionId,username:name};
+}
+function createWindow(){mainWindow=new BrowserWindow({width:1200,height:820,minWidth:850,minHeight:620,backgroundColor:"#080610",webPreferences:{preload:path.join(__dirname,"preload.cjs"),contextIsolation:true,nodeIntegration:false,sandbox:true}});const u=process.env.VITE_DEV_SERVER_URL;if(u)mainWindow.loadURL(u);else mainWindow.loadFile(path.join(__dirname,"..","dist","index.html"))}
+ipcMain.handle("minecraft:install",(_e,id)=>installVersion(String(id)));
+ipcMain.handle("minecraft:launch",(_e,args)=>launchVersion(args||{}));
+ipcMain.handle("minecraft:installed",async()=>{const p=path.join(app.getPath("userData"),"minecraft","versions");try{return(await fsp.readdir(p,{withFileTypes:true})).filter(x=>x.isDirectory()).map(x=>x.name)}catch{return[]}});
+ipcMain.handle("minecraft:java-check",async(_e,p)=>{try{const r=await execFileAsync(p?.trim()||"java",["-version"],{windowsHide:true});return{ok:true,version:r.stderr||r.stdout}}catch(e){return{ok:false,error:e.message}}});
+app.whenReady().then(createWindow);app.on("window-all-closed",()=>{if(process.platform!=="darwin")app.quit()});

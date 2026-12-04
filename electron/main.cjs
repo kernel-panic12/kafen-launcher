@@ -336,7 +336,7 @@ async function installJavaForVersion(versionId){
  sendProgress({versionId,phase:"java",percent:100,message:"Java "+major+" готова к запуску."});
  return{path:executable,major,installed:true};
 }
-\nfunction createWindow(){mainWindow=new BrowserWindow({width:1200,height:820,minWidth:850,minHeight:620,backgroundColor:"#080610",webPreferences:{preload:path.join(__dirname,"preload.cjs"),contextIsolation:true,nodeIntegration:false,sandbox:true}});const u=process.env.VITE_DEV_SERVER_URL;if(u)mainWindow.loadURL(u);else mainWindow.loadFile(path.join(__dirname,"..","dist","index.html"))}
+function createWindow(){mainWindow=new BrowserWindow({width:1200,height:820,minWidth:850,minHeight:620,backgroundColor:"#080610",webPreferences:{preload:path.join(__dirname,"preload.cjs"),contextIsolation:true,nodeIntegration:false,sandbox:true}});const u=process.env.VITE_DEV_SERVER_URL;if(u)mainWindow.loadURL(u);else mainWindow.loadFile(path.join(__dirname,"..","dist","index.html"))}
 ipcMain.handle("update:check",async()=>{if(!app.isPackaged)throw new Error("Проверка обновлений доступна в установленной версии KAFEN.");if(!updaterSupported())throw new Error("Автообновление Linux доступно в AppImage. Для DEB установи новую версию вручную.");return autoUpdater.checkForUpdates()});
 ipcMain.handle("update:download",async()=>{if(!app.isPackaged)throw new Error("Скачивание обновления доступно в установленной версии KAFEN.");if(!updaterSupported())throw new Error("Автообновление Linux доступно в AppImage. Для DEB установи новую версию вручную.");return autoUpdater.downloadUpdate()});
 ipcMain.handle("update:install",()=>{if(!app.isPackaged)throw new Error("Установка обновления доступна в установленной версии KAFEN.");autoUpdater.quitAndInstall(false,true);return{ok:true}});

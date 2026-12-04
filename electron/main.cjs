@@ -9,10 +9,21 @@ const { Readable, Writable } = require("node:stream");
 const { spawn, execFile } = require("node:child_process");
 const { promisify } = require("node:util");
 const extract = require("extract-zip");
+const { autoUpdater } = require("electron-updater");
+autoUpdater.autoDownload = false;
+autoUpdater.autoInstallOnAppQuit = true;
+autoUpdater.allowPrerelease = false;
 const execFileAsync = promisify(execFile);
 let mainWindow, activeInstall = false, runningGame = null, microsoftAuth = null;
 const ROOT = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
 function sendProgress(p){if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send("minecraft:progress",p)}
+function sendUpdate(event,p={}){if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send("update:status",{event,...p})}
+autoUpdater.on("checking-for-update",()=>sendUpdate("checking"));
+autoUpdater.on("update-available",info=>sendUpdate("available",{version:info.version}));
+autoUpdater.on("update-not-available",info=>sendUpdate("not-available",{version:info.version}));
+autoUpdater.on("download-progress",p=>sendUpdate("download-progress",{percent:Math.round(p.percent),transferred:p.transferred,total:p.total}));
+autoUpdater.on("update-downloaded",info=>sendUpdate("downloaded",{version:info.version}));
+autoUpdater.on("error",error=>sendUpdate("error",{message:String(error.message||error)}));
 function safeChild(base,child){const p=path.resolve(base,child);if(p!==base&&!p.startsWith(base+path.sep))throw new Error("Некорректный путь файла.");return p}
 function assertVersionId(id){if(typeof id!=="string"||! /^[A-Za-z0-9._-]{1,80}$/.test(id)||id==="."||id==="..")throw new Error("Некорректный номер версии Minecraft.");return id}
 async function hashFile(file){const h=crypto.createHash("sha1");await pipeline(fs.createReadStream(file),new Writable({write(c,e,cb){h.update(c);cb()}}));return h.digest("hex")}
@@ -94,6 +105,9 @@ async function launchVersion({versionId,username,javaPath}){
  return{started:true,versionId,username:name};
 }
 function createWindow(){mainWindow=new BrowserWindow({width:1200,height:820,minWidth:850,minHeight:620,backgroundColor:"#080610",webPreferences:{preload:path.join(__dirname,"preload.cjs"),contextIsolation:true,nodeIntegration:false,sandbox:true}});const u=process.env.VITE_DEV_SERVER_URL;if(u)mainWindow.loadURL(u);else mainWindow.loadFile(path.join(__dirname,"..","dist","index.html"))}
+ipcMain.handle("update:check",async()=>{if(!app.isPackaged)throw new Error("Проверка обновлений доступна в установленной версии KAFEN.");return autoUpdater.checkForUpdates()});
+ipcMain.handle("update:download",async()=>{if(!app.isPackaged)throw new Error("Скачивание обновления доступно в установленной версии KAFEN.");return autoUpdater.downloadUpdate()});
+ipcMain.handle("update:install",()=>{if(!app.isPackaged)throw new Error("Установка обновления доступна в установленной версии KAFEN.");autoUpdater.quitAndInstall(false,true);return{ok:true}});
 ipcMain.handle("minecraft:install",(_e,id)=>installVersion(String(id)));
 ipcMain.handle("minecraft:launch",(_e,args)=>launchVersion(args||{}));
 ipcMain.handle("minecraft:installed",async()=>{const p=path.join(app.getPath("userData"),"minecraft","versions");try{return(await fsp.readdir(p,{withFileTypes:true})).filter(x=>x.isDirectory()).map(x=>x.name)}catch{return[]}});
@@ -102,4 +116,4 @@ ipcMain.handle("auth:start",async(_e,clientId)=>{if(!microsoftAuth)throw new Err
 ipcMain.handle("auth:poll",async()=>microsoftAuth.poll());
 ipcMain.handle("auth:account",async()=>microsoftAuth.restore());
 ipcMain.handle("auth:logout",async()=>microsoftAuth.logout());
-app.whenReady().then(()=>{microsoftAuth=new MicrosoftAuth(app.getPath("userData"));createWindow();});app.on("window-all-closed",()=>{if(process.platform!=="darwin")app.quit()});
+app.whenReady().then(()=>{microsoftAuth=new MicrosoftAuth(app.getPath("userData"));createWindow();if(app.isPackaged){setTimeout(()=>autoUpdater.checkForUpdates().catch(error=>sendUpdate("error",{message:String(error.message||error)})),8000)}});app.on("window-all-closed",()=>{if(process.platform!=="darwin")app.quit()});

@@ -6,4 +6,4 @@
   <url>
     <loc>https://kafen-launcher.vercel.app/guide.html</loc>
   </url>
-</urlset>
+  <url>\n    <loc>https://kafen-launcher.vercel.app/updates.html</loc>\n  </url>\n</urlset>

@@ -23,6 +23,7 @@ function sub(s,v){return String(s).replace(/\$\{([^}]+)\}/g,(_,k)=>v[k]??"")}
 function argValues(item,features,vars){if(typeof item==="string")return[sub(item,vars)];if(!allowed(item.rules,features))return[];const v=Array.isArray(item.value)?item.value:[item.value];return v.map(x=>sub(x,vars))}
 async function metadataFor(id){const m=await(await fetch(ROOT)).json();const entry=m.versions.find(x=>x.id===id);if(!entry)throw new Error("Версия не найдена в каталоге Mojang.");const r=await fetch(entry.url);if(!r.ok)throw new Error("Не удалось получить JSON версии.");return r.json()}
 async function installVersion(id){
+ assertVersionId(id);
  if(activeInstall)throw new Error("Установка уже выполняется.");activeInstall=true;
  try{
   const game=path.join(app.getPath("userData"),"minecraft"),vdir=path.join(game,"versions",id),libs=path.join(game,"libraries"),assets=path.join(game,"assets");
@@ -61,6 +62,7 @@ async function installVersion(id){
  }finally{activeInstall=false}
 }
 async function launchVersion({versionId,username,javaPath}){
+ assertVersionId(versionId);
  if(runningGame&&!runningGame.killed)throw new Error("Minecraft уже запущен.");
  const game=path.join(app.getPath("userData"),"minecraft"),vdir=path.join(game,"versions",versionId),meta=JSON.parse(await fsp.readFile(path.join(vdir,versionId+".json"),"utf8"));
  const jar=path.join(vdir,versionId+".jar");await fsp.access(jar);

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import {
   getMinecraftVersionManifest,
   getMinecraftVersions,
@@ -71,7 +71,7 @@ export default function MinecraftVersionPicker({
     });
   }, [versions, filter, query]);
 
-  const panel: React.CSSProperties = {
+  const panel: CSSProperties = {
     background: "#100c1c",
     border: "1px solid #38265b",
     borderRadius: 14,

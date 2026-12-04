@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell } = require("electron");
+const { app, BrowserWindow, ipcMain, shell, dialog } = require("electron");
 const MicrosoftAuth = require("./microsoft-auth.cjs");
 const path = require("node:path");
 const fs = require("node:fs");
@@ -61,6 +61,45 @@ async function deleteProfile(id){
  await fsp.writeFile(PROFILE_FILE(),JSON.stringify(next,null,2));
  await fsp.rm(path.join(app.getPath("userData"),"profiles",id),{recursive:true,force:true});return next;
 }
+
+async function modsDirectory(profileId){await requireProfile(profileId);const dir=path.join(profileGameDir(profileId),"mods");await fsp.mkdir(dir,{recursive:true});return dir}
+async function listMods(profileId){
+ const dir=await modsDirectory(profileId),entries=await fsp.readdir(dir,{withFileTypes:true}),mods=[];
+ for(const entry of entries){if(!entry.isFile())continue;const lower=entry.name.toLowerCase();if(!lower.endsWith(".jar")&&!lower.endsWith(".jar.disabled"))continue;
+  const stat=await fsp.stat(path.join(dir,entry.name));const disabled=lower.endsWith(".jar.disabled");
+  mods.push({name:disabled?entry.name.slice(0,-9):entry.name,enabled:!disabled,size:stat.size});
+ }
+ return mods.sort((a,b)=>a.name.localeCompare(b.name));
+}
+async function importMods(profileId){
+ const dir=await modsDirectory(profileId);
+ const result=await dialog.showOpenDialog(mainWindow,{title:"Добавить Minecraft-моды",properties:["openFile","multiSelections"],filters:[{name:"Java mod files",extensions:["jar"]}]});
+ if(result.canceled)return {mods:await listMods(profileId),added:0};
+ let added=0;
+ for(const source of result.filePaths){if(path.extname(source).toLowerCase()!==".jar")continue;
+  const base=path.basename(source).replace(/[^a-zA-Z0-9._ -]/g,"_").slice(0,120);
+  if(!base.toLowerCase().endsWith(".jar"))continue;
+  let dest=path.join(dir,base),stem=base.slice(0,-4),n=1;
+  while(true){try{await fsp.access(dest);dest=path.join(dir,stem+"-"+n+++".jar")}catch{break}}
+  await fsp.copyFile(source,dest);added++;
+ }
+ return {mods:await listMods(profileId),added};
+}
+async function setModEnabled(profileId,name,enabled){
+ const dir=await modsDirectory(profileId);
+ if(typeof name!=="string"||path.basename(name)!==name||!name.toLowerCase().endsWith(".jar"))throw new Error("Некорректное имя мода.");
+ const current=path.join(dir,name),disabled=path.join(dir,name+".disabled");
+ if(enabled){try{await fsp.access(disabled);await fsp.rename(disabled,current)}catch(e){if(e.code!=="ENOENT")throw e}}
+ else{try{await fsp.access(current);await fsp.rename(current,disabled)}catch(e){if(e.code!=="ENOENT")throw e}}
+ return listMods(profileId);
+}
+async function removeMod(profileId,name){
+ const dir=await modsDirectory(profileId);
+ if(typeof name!=="string"||path.basename(name)!==name||!name.toLowerCase().endsWith(".jar"))throw new Error("Некорректное имя мода.");
+ await fsp.rm(path.join(dir,name+".disabled"),{force:true});await fsp.rm(path.join(dir,name),{force:true});
+ return listMods(profileId);
+}
+
 async function installVersion(id,profileId="default"){
  assertVersionId(id);
  if(activeInstall)throw new Error("Установка уже выполняется.");activeInstall=true;
@@ -140,6 +179,10 @@ ipcMain.handle("update:install",()=>{if(!app.isPackaged)throw new Error("Уст�
 ipcMain.handle("profiles:list",()=>readProfiles());
 ipcMain.handle("profiles:create",(_e,name)=>createProfile(name));
 ipcMain.handle("profiles:delete",(_e,id)=>deleteProfile(String(id)));
+ipcMain.handle("mods:list",(_e,id)=>listMods(String(id||"default")));
+ipcMain.handle("mods:import",(_e,id)=>importMods(String(id||"default")));
+ipcMain.handle("mods:toggle",(_e,args)=>setModEnabled(String(args?.profileId||"default"),String(args?.name||""),Boolean(args?.enabled)));
+ipcMain.handle("mods:remove",(_e,args)=>removeMod(String(args?.profileId||"default"),String(args?.name||"")));
 ipcMain.handle("minecraft:install",(_e,args)=>installVersion(String(args?.versionId||""),String(args?.profileId||"default")));
 ipcMain.handle("minecraft:launch",(_e,args)=>launchVersion(args||{}));
 ipcMain.handle("minecraft:installed",async(_e,profileId)=>{await requireProfile(profileId);const p=path.join(profileGameDir(profileId),"versions");try{return(await fsp.readdir(p,{withFileTypes:true})).filter(x=>x.isDirectory()).map(x=>x.name)}catch{return[]}});

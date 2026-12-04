@@ -20,7 +20,7 @@ export default function App() {
   const [loaderType, setLoaderType] = useState<"fabric" | "forge" | "quilt">("fabric");
   const [loaderBusy, setLoaderBusy] = useState(false);
   const [username, setUsername] = useState("KafenPlayer");
-  const [javaPath, setJavaPath] = useState("");\n  const [javaBusy, setJavaBusy] = useState(false);
+  const [javaPath, setJavaPath] = useState("");\n  const [memoryMb, setMemoryMb] = useState(4096);\n  const [javaBusy, setJavaBusy] = useState(false);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("Выбери версию Minecraft для установки.");
@@ -199,7 +199,7 @@ export default function App() {
     setBusy(true);
     setError("");
     try {
-      const result = await window.kafen.launchVersion({ versionId: selected.id, username, javaPath, profileId });
+      const result = await window.kafen.launchVersion({ versionId: selected.id, username, javaPath, profileId, memoryMb });
       setNotice("Запуск Minecraft " + result.versionId + " выполнен для " + result.username + ".");
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -308,7 +308,7 @@ export default function App() {
             <label className="field-label">Имя игрока (офлайн)</label>
             <input className="text-field" value={username} maxLength={16} onChange={e => setUsername(e.target.value.replace(/[^a-zA-Z0-9_]/g, ""))} placeholder="KafenPlayer" />
           </>}
-          <label className="field-label">Путь к Java (необязательно)</label>
+          <label className="field-label">Память для Minecraft: {memoryMb >= 1024 ? (memoryMb / 1024).toFixed(1) + " ГБ" : memoryMb + " МБ"}</label>\n          <input type="range" min="1024" max="8192" step="512" value={memoryMb} onChange={e => setMemoryMb(Number(e.target.value))} aria-label="Оперативная память для Minecraft" disabled={!desktop} />\n          <label className="field-label">Путь к Java (необязательно)</label>
           <input className="text-field" value={javaPath} onChange={e => setJavaPath(e.target.value)} placeholder="java или полный путь к java.exe" />
           {desktop && <button className="secondary-action" onClick={() => void checkJava()}>Проверить Java</button>\n          <button className="secondary-action" disabled={!selected || javaBusy || busy} onClick={() => void installJava()}>{javaBusy ? "Устанавливаем Java…" : "↓ Установить подходящую Java автоматически"}</button>}
           <button className="primary-action" disabled={!desktop || !selected || !isInstalled || busy} onClick={() => void launch()}>

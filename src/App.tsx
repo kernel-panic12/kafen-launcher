@@ -1,28 +1,103 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import MinecraftVersionPicker from "./components/MinecraftVersionPicker";
 import type { MinecraftVersion } from "./services/minecraftVersions";
 
+type Progress = { versionId: string; phase: string; percent: number; message: string };
+
 export default function App() {
   const [selected, setSelected] = useState<MinecraftVersion | null>(null);
+  const [installed, setInstalled] = useState<string[]>([]);
+  const [username, setUsername] = useState("KafenPlayer");
+  const [javaPath, setJavaPath] = useState("");
+  const [progress, setProgress] = useState<Progress | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("Выбери версию Minecraft для установки.");
+  const [error, setError] = useState("");
+  const desktop = Boolean(window.kafen);
+
+  async function refreshInstalled() {
+    if (window.kafen) setInstalled(await window.kafen.getInstalledVersions());
+  }
+
+  useEffect(() => {
+    void refreshInstalled();
+    if (!window.kafen) return;
+    return window.kafen.onProgress(setProgress);
+  }, []);
+
+  async function install(version: MinecraftVersion) {
+    if (!window.kafen) {
+      setError("Установка работает в приложении KAFEN для Windows/Linux. Браузерная версия — только просмотр каталога.");
+      return;
+    }
+    setSelected(version);
+    setBusy(true);
+    setError("");
+    setNotice("Подготавливаем установку " + version.id + "…");
+    try {
+      await window.kafen.installVersion(version.id);
+      await refreshInstalled();
+      setNotice("Minecraft " + version.id + " установлен. Проверь Java и нажми «Играть».");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function launch() {
+    if (!window.kafen || !selected) return;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await window.kafen.launchVersion({ versionId: selected.id, username, javaPath });
+      setNotice("Запуск Minecraft " + result.versionId + " выполнен для " + result.username + ".");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function checkJava() {
+    if (!window.kafen) return;
+    const result = await window.kafen.checkJava(javaPath);
+    if (result.ok) setNotice("Java найдена: " + (result.version || "версия определена"));
+    else setError("Java не найдена. Установи Java Runtime подходящей версии или укажи путь к java/javaw: " + result.error);
+  }
+
+  const isInstalled = selected ? installed.includes(selected.id) : false;
 
   return (
     <main className="app-shell">
       <header className="topbar">
         <a className="brand" href="#"><span className="brand-mark">K</span><span><b>KAFEN</b><small>LAUNCHER</small></span></a>
-        <span className="build-tag">VERSION HUB · PREVIEW</span>
+        <span className="build-tag">{desktop ? "DESKTOP PREVIEW" : "WEB VERSION HUB"}</span>
       </header>
       <section className="welcome">
         <p className="eyebrow">ТВОЯ ИГРА — ТВОИ ПРАВИЛА</p>
         <h1>Выбери свою <em>версию.</em></h1>
-        <p className="intro">Полный официальный каталог Minecraft Java Edition. От классических релизов до самых новых обновлений.</p>
+        <p className="intro">Официальный каталог Minecraft Java Edition: от релизов 1.0 до актуальных версий, включая снапшоты и старые Beta/Alpha.</p>
       </section>
       <section className="workspace">
-        <MinecraftVersionPicker selectedVersion={selected?.id} onSelect={setSelected} />
+        <MinecraftVersionPicker selectedVersion={selected?.id} installedVersions={installed} onSelect={setSelected} onInstall={install} />
         <aside className="selection-card">
-          <span className="eyebrow">ТЕКУЩИЙ ВЫБОР</span>
+          <span className="eyebrow">ВЫБРАННАЯ ВЕРСИЯ</span>
           <strong className="selected-version">{selected?.id ?? "Не выбрана"}</strong>
-          <p>{selected ? `Тип: ${selected.type} · Дата: ${new Date(selected.releaseTime).toLocaleDateString()}` : "Нажми на любую версию в каталоге, чтобы выбрать её."}</p>
-          <div className="selection-note">Выбор версии сохраняется в интерфейсе. Установка и запуск игры будут подключены к игровому ядру лаунчера отдельно.</div>
+          <p>{selected ? "Тип: " + selected.type + " · " + new Date(selected.releaseTime).toLocaleDateString() : "Выбери версию в каталоге."}</p>
+          <label className="field-label">Имя игрока (офлайн)</label>
+          <input className="text-field" value={username} maxLength={16} onChange={e => setUsername(e.target.value.replace(/[^a-zA-Z0-9_]/g, ""))} placeholder="KafenPlayer" />
+          <label className="field-label">Путь к Java (необязательно)</label>
+          <input className="text-field" value={javaPath} onChange={e => setJavaPath(e.target.value)} placeholder="java или полный путь к java.exe" />
+          {desktop && <button className="secondary-action" onClick={() => void checkJava()}>Проверить Java</button>}
+          <button className="primary-action" disabled={!desktop || !selected || !isInstalled || busy} onClick={() => void launch()}>
+            {busy ? "Подожди…" : "▶ Играть"}
+          </button>
+          <p className="status-line">{notice}</p>
+          {progress && busy && <div className="progress-wrap"><div className="progress-track"><div className="progress-fill" style={{width: progress.percent + "%"}} /></div><small>{progress.percent}% · {progress.message}</small></div>}
+          {error && <p className="error-line" role="alert">{error}</p>}
+          {!desktop && <div className="selection-note">Для установки и запуска открой desktop-сборку KAFEN. В браузере доступен только каталог.</div>}
+          <div className="selection-note">Офлайн-режим предназначен для одиночной игры. Для авторизации на большинстве серверов потребуется Microsoft-вход и лицензия Minecraft.</div>
         </aside>
       </section>
       <footer>© KAFEN Launcher · Независимый проект · Minecraft is a Mojang property.</footer>

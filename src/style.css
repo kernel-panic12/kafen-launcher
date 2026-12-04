@@ -37,3 +37,8 @@ footer{padding:28px 0 8px;color:#766987;font-size:11px}
 .login-code small{font-size:10px;color:#bda8da}
 .login-code strong{font-size:27px;letter-spacing:.15em;color:#e2caff}
 .secondary-action:disabled{opacity:.45;cursor:not-allowed}
+
+.profiles-panel{margin:0 0 18px;padding:17px;border:1px solid #493466;border-radius:14px;background:linear-gradient(135deg,#191126,#100c1b)}
+.profiles-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}.profiles-heading h2{font-size:19px;margin:7px 0 4px}.profiles-heading p{font-size:12px;color:#b8a9d4;margin:0;line-height:1.5}.profile-count{font-size:11px;color:#d9bfff;border:1px solid #52377d;border-radius:20px;padding:5px 9px;white-space:nowrap}
+.profile-controls{display:grid;grid-template-columns:minmax(180px,1fr) minmax(240px,1.3fr);gap:12px;align-items:end;margin-top:14px}.profile-select-label{font-size:11px;color:#bda8da}.profile-select-label select{display:block;margin-top:6px}.profile-select-label option{background:#100c1b;color:#fff}.profile-create{display:flex;gap:8px;align-items:center}.profile-create .secondary-action{width:auto;white-space:nowrap;margin:0}.profile-delete{grid-column:1/-1;justify-self:start;background:transparent;border:0;color:#ff9eaf;text-decoration:underline;cursor:pointer;font-size:11px;padding:4px 0}.profile-delete:disabled{opacity:.5}
+@media(max-width:620px){.profile-controls{grid-template-columns:1fr}.profile-create{flex-wrap:wrap}.profile-create .text-field{min-width:0;flex:1}.profile-create .secondary-action{width:auto}}

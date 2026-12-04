@@ -21,6 +21,21 @@
 - Windows: `npm run build:win` или `build-windows.bat`
 - Linux: `npm run build:linux` или `./build-linux.sh`
 
+
+## Desktop-сборка 0.4.2
+Для запуска приложения с установкой Minecraft:
+1. Выполни `npm install`.
+2. Выполни `npm run dev:desktop`.
+3. Выбери версию и нажми «Установить». Файлы игры будут сохранены в папке данных KAFEN внутри профиля пользователя.
+4. Установи подходящую Java. Ориентир: Java 21 для Minecraft 1.20.5+, Java 17 для 1.18–1.20.4, Java 16 для 1.17, Java 8 для более старых версий.
+5. Укажи имя игрока и нажми «Играть». Путь к Java можно оставить пустым, если команда `java` доступна в PATH.
+
+Сборка установщиков:
+- Windows x64: `npm run build:win`
+- Linux: `npm run build:linux`
+
+Офлайн-профиль предназначен для одиночной игры и локальных миров. Он не подтверждает лицензию и не заменяет Microsoft-вход; онлайн-серверы с проверкой лицензии не будут доступны. Microsoft OAuth и Xbox/Minecraft entitlement flow ещё требуется реализовать и протестировать.
+
 ## Microsoft OAuth
 Нужен собственный Client ID публичного приложения Microsoft с корректной настройкой Device Code Flow. Не публикуй client secrets, пароли или токены. Подробности смотри в `.env.example` и документации проекта.
 

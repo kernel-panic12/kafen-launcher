@@ -1,4 +1,5 @@
-const { app, BrowserWindow, ipcMain } = require("electron");
+const { app, BrowserWindow, ipcMain, shell } = require("electron");
+const MicrosoftAuth = require("./microsoft-auth.cjs");
 const path = require("node:path");
 const fs = require("node:fs");
 const fsp = require("node:fs/promises");
@@ -9,7 +10,7 @@ const { spawn, execFile } = require("node:child_process");
 const { promisify } = require("node:util");
 const extract = require("extract-zip");
 const execFileAsync = promisify(execFile);
-let mainWindow, activeInstall = false, runningGame = null;
+let mainWindow, activeInstall = false, runningGame = null, microsoftAuth = null;
 const ROOT = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
 function sendProgress(p){if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send("minecraft:progress",p)}
 function safeChild(base,child){const p=path.resolve(base,child);if(p!==base&&!p.startsWith(base+path.sep))throw new Error("Некорректный путь файла.");return p}
@@ -66,15 +67,18 @@ async function launchVersion({versionId,username,javaPath}){
  if(runningGame&&!runningGame.killed)throw new Error("Minecraft уже запущен.");
  const game=path.join(app.getPath("userData"),"minecraft"),vdir=path.join(game,"versions",versionId),meta=JSON.parse(await fsp.readFile(path.join(vdir,versionId+".json"),"utf8"));
  const jar=path.join(vdir,versionId+".jar");await fsp.access(jar);
- const name=String(username||"KafenPlayer").replace(/[^a-zA-Z0-9_]/g,"").slice(0,16)||"KafenPlayer",uuid=offlineUuid(name),assets=path.join(game,"assets"),natives=path.join(vdir,"natives"),cp=[];
+ const authenticated = microsoftAuth ? await microsoftAuth.getLaunchSession() : null;
+ const name=authenticated?.profile.name || String(username||"KafenPlayer").replace(/[^a-zA-Z0-9_]/g,"").slice(0,16)||"KafenPlayer";
+ const uuid=authenticated?.profile.id || offlineUuid(name), accessToken=authenticated?.accessToken || "0", userType=authenticated ? "msa" : "legacy";
+ const userProperties=authenticated ? "[]" : "{}", assets=path.join(game,"assets"),natives=path.join(vdir,"natives"),cp=[];
  for(const lib of meta.libraries||[]){if(!allowed(lib.rules))continue;const a=lib.downloads?.artifact;if(a)cp.push(safeChild(path.join(game,"libraries"),a.path));else if(lib.name){const[g,n,v,c]=lib.name.split(":");cp.push(path.join(game,"libraries",g.replace(/\./g,"/"),n,v,(c?n+"-"+v+"-"+c:n+"-"+v)+".jar"))}}
- const sep=path.delimiter,classpath=[...cp,jar].join(sep),vars={auth_player_name:name,version_name:versionId,game_directory:game,assets_root:assets,assets_index_name:meta.assets||meta.assetIndex?.id||"legacy",auth_uuid:uuid,auth_access_token:"0",auth_session:"0",user_properties:"{}",auth_properties:"{}",game_assets:assets,clientid:"",auth_xuid:"",user_type:"legacy",version_type:meta.type||"release",natives_directory:natives,launcher_name:"KAFEN",launcher_version:"0.4.2",classpath,classpath_separator:sep};
+ const sep=path.delimiter,classpath=[...cp,jar].join(sep),vars={auth_player_name:name,version_name:versionId,game_directory:game,assets_root:assets,assets_index_name:meta.assets||meta.assetIndex?.id||"legacy",auth_uuid:uuid,auth_access_token:accessToken,auth_session:"token:"+accessToken,user_properties:userProperties,auth_properties:"{}",game_assets:assets,clientid:"",auth_xuid:authenticated?.xuid||"",user_type:userType,version_type:meta.type||"release",natives_directory:natives,launcher_name:"KAFEN",launcher_version:"0.4.2",classpath,classpath_separator:sep};
  const features={is_demo_user:false,has_custom_resolution:false},args=[];
  if(Array.isArray(meta.arguments?.jvm))for(const x of meta.arguments.jvm)args.push(...argValues(x,features,vars));else args.push("-Djava.library.path="+natives);
  args.push("-cp",classpath,meta.mainClass||"net.minecraft.client.main.Main");
  if(Array.isArray(meta.arguments?.game))for(const x of meta.arguments.game)args.push(...argValues(x,features,vars));
  else if(meta.minecraftArguments)args.push(...meta.minecraftArguments.split(" ").map(x=>sub(x,vars)));
- else args.push("--username",name,"--version",versionId,"--gameDir",game,"--assetsDir",assets,"--assetIndex",vars.assets_index_name,"--uuid",uuid,"--accessToken","0","--userType","legacy");
+ else args.push("--username",name,"--version",versionId,"--gameDir",game,"--assetsDir",assets,"--assetIndex",vars.assets_index_name,"--uuid",uuid,"--accessToken",accessToken,"--userType",userType);
  const java=javaPath?.trim()||"java";
  const javaInfo=await execFileAsync(java,["-version"],{windowsHide:true});
  const javaText=(javaInfo.stderr||"")+" "+(javaInfo.stdout||"");
@@ -94,4 +98,8 @@ ipcMain.handle("minecraft:install",(_e,id)=>installVersion(String(id)));
 ipcMain.handle("minecraft:launch",(_e,args)=>launchVersion(args||{}));
 ipcMain.handle("minecraft:installed",async()=>{const p=path.join(app.getPath("userData"),"minecraft","versions");try{return(await fsp.readdir(p,{withFileTypes:true})).filter(x=>x.isDirectory()).map(x=>x.name)}catch{return[]}});
 ipcMain.handle("minecraft:java-check",async(_e,p)=>{try{const r=await execFileAsync(p?.trim()||"java",["-version"],{windowsHide:true});return{ok:true,version:r.stderr||r.stdout}}catch(e){return{ok:false,error:e.message}}});
-app.whenReady().then(createWindow);app.on("window-all-closed",()=>{if(process.platform!=="darwin")app.quit()});
+ipcMain.handle("auth:start",async(_e,clientId)=>{if(!microsoftAuth)throw new Error("Авторизация ещё загружается.");const info=await microsoftAuth.start(clientId);await shell.openExternal(info.verificationUri);return info;});
+ipcMain.handle("auth:poll",async()=>microsoftAuth.poll());
+ipcMain.handle("auth:account",async()=>microsoftAuth.restore());
+ipcMain.handle("auth:logout",async()=>microsoftAuth.logout());
+app.whenReady().then(()=>{microsoftAuth=new MicrosoftAuth(app.getPath("userData"));createWindow();});app.on("window-all-closed",()=>{if(process.platform!=="darwin")app.quit()});

@@ -1,0 +1,58 @@
+name: Publish KAFEN Launcher Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        working-directory: launcher
+        run: npm install
+
+      - name: Build Windows installer
+        working-directory: launcher
+        run: npm run build:win
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: KAFEN Launcher Preview 0.4.0
+          prerelease: true
+          generate_release_notes: true
+          body: |
+            ## KAFEN Launcher Preview 0.4.0
+
+            Первичная preview-сборка интерфейса лаунчера для Windows x64.
+
+            ### Что есть
+            - Фиолетовый интерфейс KAFEN Launcher
+            - Локальный гостевой профиль и настройки
+            - Выбор пути к Java
+            - Настройка выделения оперативной памяти
+            - Переход к официальному Minecraft Launcher
+
+            ### Важно
+            - Это предварительная версия, а не полноценный независимый Minecraft-лаунчер.
+            - Гостевой профиль не является авторизацией Microsoft/Minecraft.
+            - Для запуска Minecraft используется установленный официальный Minecraft Launcher.
+            - Microsoft/Xbox OAuth, собственная загрузка игровых файлов и менеджер модов пока не реализованы.
+
+            Установщик предназначен для Windows x64.
+          files: |
+            launcher/release/*.exe
+            launcher/release/*.blockmap

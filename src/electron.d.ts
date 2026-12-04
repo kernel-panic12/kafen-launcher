@@ -14,6 +14,7 @@ declare global {
    toggleMod(args:{profileId:string;name:string;enabled:boolean}):Promise<{name:string;enabled:boolean;size:number}[]>;
    removeMod(args:{profileId:string;name:string}):Promise<{name:string;enabled:boolean;size:number}[]>;
    installVersion(args:{versionId:string;profileId:string}):Promise<{versionId:string;gameDir:string}>;
+   installLoader(args:{profileId:string;minecraftVersion:string;loader:"fabric"|"forge"|"quilt"}):Promise<{versionId:string;loader:string;loaderVersion:string;minecraftVersion:string}>;
    launchVersion(args:{versionId:string;username:string;javaPath?:string;profileId:string}):Promise<{started:boolean;versionId:string;username:string}>;
    getInstalledVersions(profileId:string):Promise<string[]>;
    checkJava(path?:string):Promise<{ok:boolean;version?:string;error?:string}>;

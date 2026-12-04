@@ -19,13 +19,17 @@ jobs:
           - platform: Windows
             os: windows-latest
             command: build:win
-            files: release/*.exe
+            files: |
+              release/*.exe
+              release/*.blockmap
+              release/latest.yml
           - platform: Linux
             os: ubuntu-latest
             command: build:linux
             files: |
               release/*.AppImage
               release/*.deb
+              release/latest-linux.yml
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout

@@ -1,7 +1,7 @@
 {
   "name": "kafen-launcher",
   "private": true,
-  "version": "0.4.3",
+  "version": "0.5.0",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
@@ -15,7 +15,8 @@
   "dependencies": {
     "extract-zip": "^2.0.1",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "electron-updater": "^6.3.9"
   },
   "devDependencies": {
     "@types/react": "^18.3.18",
@@ -58,7 +59,15 @@
       ],
       "category": "Game",
       "maintainer": "KAFEN Project"
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "kernel-panic12",
+        "repo": "kafen-launcher",
+        "releaseType": "release"
+      }
+    ]
   },
   "description": "KAFEN Launcher — независимый лаунчер Minecraft Java Edition для Windows и Linux"
 }

@@ -2,6 +2,11 @@
 
 Version: 0.3.2 source snapshot
 
+## Added in the source tree
+- React + TypeScript + Vite app entry point and purple-neon version hub
+- Live official Mojang catalogue: releases, snapshots, old beta and old alpha
+- Search, type filters, latest release/snapshot labels, selected-version display
+
 ## Available in the source snapshot
 - React + TypeScript + Vite interface
 - Electron desktop wrapper
@@ -13,7 +18,7 @@ Version: 0.3.2 source snapshot
 - Static purple-neon website
 
 ## Not verified as production-ready
-- Full dependency installation and complete TypeScript build
+- Full dependency installation and complete TypeScript build (not yet run after adding the version hub)
 - Windows installer and Linux package generation
 - Real Microsoft sign-in and Xbox/Minecraft entitlement exchange
 - Installation and launch of Minecraft on a clean Windows/Linux machine

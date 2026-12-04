@@ -64,13 +64,13 @@ jobs:
       - name: Publish release assets
         uses: softprops/action-gh-release@v2
         with:
-          name: KAFEN Launcher 0.5.0
+          name: KAFEN Launcher 0.7.0
           tag_name: ${{ github.ref_name }}
           prerelease: true
           files: release-assets/*
           generate_release_notes: true
           body: |
-            ## KAFEN Launcher 0.5.0 — Preview
+            ## KAFEN Launcher 0.7.0 — Preview
 
             Предварительный выпуск для Windows x64 и Linux x64.
 

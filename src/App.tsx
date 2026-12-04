@@ -77,7 +77,7 @@ export default function App() {
     setLoaderBusy(true); setBusy(true); setError("");
     setNotice("Подготавливаем " + loaderType.toUpperCase() + " для Minecraft " + selected.id + "…");
     try {
-      const result = await window.kafen.installLoader({ profileId, minecraftVersion: selected.id, loader: loaderType });
+      const result = await window.kafen.installLoader({ profileId, minecraftVersion: selected.id, loader: loaderType, javaPath });
       await refreshInstalled();
       setSelected({ ...selected, id: result.versionId });
       setNotice(result.loader.toUpperCase() + " " + result.loaderVersion + " установлен. Теперь можно запускать эту сборку.");

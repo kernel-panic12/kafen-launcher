@@ -66,7 +66,7 @@ async function launchVersion({versionId,username,javaPath}){
  const java=javaPath?.trim()||"java";
  const javaInfo=await execFileAsync(java,["-version"],{windowsHide:true});
  const javaText=(javaInfo.stderr||"")+" "+(javaInfo.stdout||"");
- const match=javaText.match(/version "?(?:1\\.)?(\\d+)/i);
+ const match=javaText.match(/version "?(?:1\.)?(\d+)/i);
  const actualMajor=match?Number(match[1]):0, requiredMajor=Number(meta.javaVersion?.major||0);
  if(requiredMajor&&actualMajor&&actualMajor<requiredMajor)throw new Error("Для Minecraft "+versionId+" нужна Java "+requiredMajor+" или новее. Найдена Java "+actualMajor+".");
  const logsDir=path.join(game,"logs");await fsp.mkdir(logsDir,{recursive:true});

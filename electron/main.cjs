@@ -46,7 +46,16 @@ async function installVersion(id){
   let done=0;const q=[...tasks],total=q.length;
   await Promise.all(Array.from({length:6},async()=>{while(q.length){const t=q.shift();await downloadFile(t.url,t.dest,t.sha1);done++;sendProgress({versionId:id,phase:"download",percent:Math.round(4+done/Math.max(total,1)*72),message:t.label+" ("+done+"/"+total+")"})}}));
   for(const p of nativeTasks)await extract(p,{dir:nativeDir});
-  if(assetIndexFile){const idx=JSON.parse(await fsp.readFile(assetIndexFile,"utf8")),objects=Object.values(idx.objects||{}),aq=[...objects];let ad=0;await Promise.all(Array.from({length:10},async()=>{while(aq.length){const o=aq.shift(),prefix=o.hash.slice(0,2);await downloadFile("https://resources.download.minecraft.net/"+prefix+"/"+o.hash,path.join(assets,"objects",prefix,o.hash),o.hash);ad++;if(ad%40===0||ad===objects.length)sendProgress({versionId:id,phase:"assets",percent:Math.round(78+ad/Math.max(objects.length,1)*21),message:"Ресурсы "+ad+"/"+objects.length})}}))}
+  if(assetIndexFile){const idx=JSON.parse(await fsp.readFile(assetIndexFile,"utf8")),objects=Object.values(idx.objects||{}),aq=[...objects];let ad=0;await Promise.all(Array.from({length:10},async()=>{while(aq.length){const o=aq.shift(),prefix=o.hash.slice(0,2);await downloadFile("https://resources.download.minecraft.net/"+prefix+"/"+o.hash,path.join(assets,"objects",prefix,o.hash),o.hash);ad++;if(ad%40===0||ad===objects.length)sendProgress({versionId:id,phase:"assets",percent:Math.round(78+ad/Math.max(objects.length,1)*21),message:"Ресурсы "+ad+"/"+objects.length})}}))
+   if(idx.virtual||idx.map_to_resources){
+    for(const [logical,obj] of Object.entries(idx.objects||{})){
+     const source=path.join(assets,"objects",obj.hash.slice(0,2),obj.hash);
+     const target=idx.virtual?path.join(assets,"virtual",idx.id,logical):path.join(game,"resources",logical);
+     await fsp.mkdir(path.dirname(target),{recursive:true});
+     try{await fsp.access(target)}catch{await fsp.copyFile(source,target)}
+    }
+   }
+  }
   sendProgress({versionId:id,phase:"done",percent:100,message:"Minecraft "+id+" установлен."});return{versionId:id,gameDir:game};
  }finally{activeInstall=false}
 }

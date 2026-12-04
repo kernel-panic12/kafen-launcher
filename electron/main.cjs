@@ -118,14 +118,14 @@ async function downloadLoaderLibraries(libraries,game){
  }
  await Promise.all(queue.map(x=>downloadFile(x.url,x.dest,x.sha1)));
 }
-async function installLoader({profileId="default",minecraftVersion,loader}){
+async function installLoader({profileId="default",minecraftVersion,loader,javaPath}){
  assertVersionId(minecraftVersion);
  if(!["fabric","quilt","forge"].includes(loader))throw new Error("Выбери Fabric, Quilt или Forge.");
  await requireProfile(profileId);
  const game=profileGameDir(profileId);
  await installVersion(minecraftVersion,profileId);
- const javaPath="java";
- const javaCheck=await execFileAsync(javaPath,["-version"],{windowsHide:true}).catch(()=>null);
+ const javaExecutable=String(javaPath||"java").trim()||"java";
+ const javaCheck=await execFileAsync(javaExecutable,["-version"],{windowsHide:true}).catch(()=>null);
  if(loader==="forge"&&!javaCheck)throw new Error("Для установки Forge нужна установленная Java. Укажи Java и повтори установку.");
  let loaderVersion,meta,versionId;
  if(loader==="fabric"||loader==="quilt"){
@@ -140,7 +140,7 @@ async function installLoader({profileId="default",minecraftVersion,loader}){
   const response=await fetch(profileUrl);if(!response.ok)throw new Error("Не удалось получить профиль "+loader+".");
   const profile=await response.json(),base=await metadataFor(minecraftVersion);
   versionId=minecraftVersion+"-"+loader+"-"+loaderVersion;
-  meta={...base,...profile,id:versionId,mainClass:profile.mainClass||base.mainClass,libraries:[...(base.libraries||[]),...(profile.libraries||[])],arguments:{...(base.arguments||{}),...(profile.arguments||{}),jvm:[...(base.arguments?.jvm||[]),...(profile.arguments?.jvm||[])],game:[...(base.arguments?.game||[]),...(profile.arguments?.game||[])]},downloads:base.downloads,assetIndex:base.assetIndex,assets:base.assets,javaVersion:base.javaVersion};
+  meta={...base,...profile,id:versionId,inheritsFrom:undefined,mainClass:profile.mainClass||base.mainClass,libraries:[...(base.libraries||[]),...(profile.libraries||[])],arguments:{...(base.arguments||{}),...(profile.arguments||{}),jvm:[...(base.arguments?.jvm||[]),...(profile.arguments?.jvm||[])],game:[...(base.arguments?.game||[]),...(profile.arguments?.game||[])]},downloads:base.downloads,assetIndex:base.assetIndex,assets:base.assets,javaVersion:base.javaVersion};
   const source=path.join(game,"versions",minecraftVersion),dest=path.join(game,"versions",versionId);
   await fsp.mkdir(dest,{recursive:true});
   await fsp.copyFile(path.join(source,minecraftVersion+".jar"),path.join(dest,versionId+".jar"));
@@ -156,7 +156,7 @@ async function installLoader({profileId="default",minecraftVersion,loader}){
   const installer=path.join(app.getPath("temp"),"kafen-forge-"+minecraftVersion+"-"+loaderVersion+"-installer.jar");
   await downloadFile(installerUrl,installer);
   sendProgress({versionId,phase:"loader",percent:90,message:"Устанавливаем Forge через официальный установщик…"});
-  await execFileAsync(javaPath,[ "-jar",installer,"--installClient",game],{windowsHide:true,maxBuffer:16*1024*1024});
+  await execFileAsync(javaExecutable,[ "-jar",installer,"--installClient",game],{windowsHide:true,maxBuffer:16*1024*1024});
   const candidates=await fsp.readdir(path.join(game,"versions"),{withFileTypes:true});
   const forgeDir=candidates.filter(x=>x.isDirectory()&&x.name.toLowerCase().includes("forge")&&x.name.startsWith(minecraftVersion)).map(x=>x.name).sort().reverse()[0];
   if(!forgeDir)throw new Error("Установщик Forge не создал профиль версии. Проверь Java и журнал установки.");
@@ -264,7 +264,7 @@ ipcMain.handle("mods:import",(_e,id)=>importMods(String(id||"default")));
 ipcMain.handle("mods:toggle",(_e,args)=>setModEnabled(String(args?.profileId||"default"),String(args?.name||""),Boolean(args?.enabled)));
 ipcMain.handle("mods:remove",(_e,args)=>removeMod(String(args?.profileId||"default"),String(args?.name||"")));
 ipcMain.handle("minecraft:install",(_e,args)=>installVersion(String(args?.versionId||""),String(args?.profileId||"default")));
-ipcMain.handle("minecraft:install-loader",(_e,args)=>installLoader({profileId:String(args?.profileId||"default"),minecraftVersion:String(args?.minecraftVersion||""),loader:String(args?.loader||"")}));
+ipcMain.handle("minecraft:install-loader",(_e,args)=>installLoader({profileId:String(args?.profileId||"default"),minecraftVersion:String(args?.minecraftVersion||""),loader:String(args?.loader||""),javaPath:String(args?.javaPath||"")}));
 ipcMain.handle("minecraft:launch",(_e,args)=>launchVersion(args||{}));
 ipcMain.handle("minecraft:installed",async(_e,profileId)=>{await requireProfile(profileId);const p=path.join(profileGameDir(profileId),"versions");try{return(await fsp.readdir(p,{withFileTypes:true})).filter(x=>x.isDirectory()).map(x=>x.name)}catch{return[]}});
 ipcMain.handle("minecraft:java-check",async(_e,p)=>{try{const r=await execFileAsync(p?.trim()||"java",["-version"],{windowsHide:true});return{ok:true,version:r.stderr||r.stdout}}catch(e){return{ok:false,error:e.message}}});

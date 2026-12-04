@@ -351,7 +351,8 @@ ipcMain.handle("minecraft:install",(_e,args)=>installVersion(String(args?.versio
 ipcMain.handle("minecraft:install-loader",(_e,args)=>installLoader({profileId:String(args?.profileId||"default"),minecraftVersion:String(args?.minecraftVersion||""),loader:String(args?.loader||""),javaPath:String(args?.javaPath||"")}));
 ipcMain.handle("minecraft:launch",(_e,args)=>launchVersion(args||{}));
 ipcMain.handle("minecraft:installed",async(_e,profileId)=>{await requireProfile(profileId);const p=path.join(profileGameDir(profileId),"versions");try{return(await fsp.readdir(p,{withFileTypes:true})).filter(x=>x.isDirectory()).map(x=>x.name)}catch{return[]}});
-ipcMain.handle("minecraft:java-install",(_e,versionId)=>installJavaForVersion(String(versionId||"")));\nipcMain.handle("minecraft:java-check",async(_e,p)=>{try{const r=await execFileAsync(p?.trim()||"java",["-version"],{windowsHide:true});return{ok:true,version:r.stderr||r.stdout}}catch(e){return{ok:false,error:e.message}}});
+ipcMain.handle("minecraft:java-install",(_e,versionId)=>installJavaForVersion(String(versionId||"")));
+ipcMain.handle("minecraft:java-check",async(_e,p)=>{try{const r=await execFileAsync(p?.trim()||"java",["-version"],{windowsHide:true});return{ok:true,version:r.stderr||r.stdout}}catch(e){return{ok:false,error:e.message}}});
 ipcMain.handle("auth:start",async(_e,clientId)=>{if(!microsoftAuth)throw new Error("Авторизация ещё загружается.");const info=await microsoftAuth.start(clientId);await shell.openExternal(info.verificationUri);return info;});
 ipcMain.handle("auth:poll",async()=>microsoftAuth.poll());
 ipcMain.handle("auth:account",async()=>microsoftAuth.restore());

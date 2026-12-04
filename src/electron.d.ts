@@ -9,6 +9,10 @@ declare global {
    getProfiles():Promise<{id:string;name:string;createdAt:string}[]>;
    createProfile(name:string):Promise<{id:string;name:string;createdAt:string}>;
    deleteProfile(id:string):Promise<{id:string;name:string;createdAt:string}[]>;
+   getMods(profileId:string):Promise<{name:string;enabled:boolean;size:number}[]>;
+   importMods(profileId:string):Promise<{mods:{name:string;enabled:boolean;size:number}[];added:number}>;
+   toggleMod(args:{profileId:string;name:string;enabled:boolean}):Promise<{name:string;enabled:boolean;size:number}[]>;
+   removeMod(args:{profileId:string;name:string}):Promise<{name:string;enabled:boolean;size:number}[]>;
    installVersion(args:{versionId:string;profileId:string}):Promise<{versionId:string;gameDir:string}>;
    launchVersion(args:{versionId:string;username:string;javaPath?:string;profileId:string}):Promise<{started:boolean;versionId:string;username:string}>;
    getInstalledVersions(profileId:string):Promise<string[]>;

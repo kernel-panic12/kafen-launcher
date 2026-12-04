@@ -7,6 +7,10 @@ declare global {
    getInstalledVersions():Promise<string[]>;
    checkJava(path?:string):Promise<{ok:boolean;version?:string;error?:string}>;
    onProgress(callback:(p:{versionId:string;phase:string;percent:number;message:string})=>void):()=>void;
+   startMicrosoftLogin(clientId:string):Promise<{userCode:string;verificationUri:string;message:string;interval:number}>;
+   pollMicrosoftLogin():Promise<{status:"none"|"pending"|"expired"|"declined"|"complete";message?:string;interval?:number;account?:{name:string;id:string}} >;
+   getMicrosoftAccount():Promise<{name:string;id:string}|null>;
+   logoutMicrosoft():Promise<{ok:boolean}>;
   };
  }
 }

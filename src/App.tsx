@@ -3,6 +3,7 @@ import MinecraftVersionPicker from "./components/MinecraftVersionPicker";
 import type { MinecraftVersion } from "./services/minecraftVersions";
 
 type Progress = { versionId: string; phase: string; percent: number; message: string };
+type Account = { name: string; id: string };
 
 export default function App() {
   const [selected, setSelected] = useState<MinecraftVersion | null>(null);
@@ -13,6 +14,11 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("Выбери версию Minecraft для установки.");
   const [error, setError] = useState("");
+  const [clientId, setClientId] = useState("");
+  const [account, setAccount] = useState<Account | null>(null);
+  const [loginCode, setLoginCode] = useState("");
+  const [loginMessage, setLoginMessage] = useState("");
+  const [loginBusy, setLoginBusy] = useState(false);
   const desktop = Boolean(window.kafen);
 
   async function refreshInstalled() {
@@ -22,7 +28,11 @@ export default function App() {
   useEffect(() => {
     void refreshInstalled();
     if (!window.kafen) return;
-    return window.kafen.onProgress(setProgress);
+    const stopProgress = window.kafen.onProgress(setProgress);
+    void window.kafen.getMicrosoftAccount()
+      .then(setAccount)
+      .catch(() => setLoginMessage("Сохранённую сессию не удалось восстановить. Войди снова."));
+    return stopProgress;
   }, []);
 
   async function install(version: MinecraftVersion) {
@@ -43,6 +53,59 @@ export default function App() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function loginMicrosoft() {
+    if (!window.kafen) return;
+    setLoginBusy(true);
+    setError("");
+    setLoginCode("");
+    setLoginMessage("Запрашиваем код у Microsoft…");
+    let cancelled = false;
+    try {
+      const info = await window.kafen.startMicrosoftLogin(clientId);
+      setLoginCode(info.userCode);
+      setLoginMessage(info.message || "Подтверди вход в открывшемся окне.");
+      const poll = async () => {
+        if (cancelled) return;
+        try {
+          const result = await window.kafen!.pollMicrosoftLogin();
+          if (result.status === "pending") {
+            if (result.interval) {
+              window.setTimeout(poll, result.interval * 1000);
+            } else {
+              window.setTimeout(poll, info.interval * 1000);
+            }
+            return;
+          }
+          if (result.status === "complete" && result.account) {
+            setAccount(result.account);
+            setLoginCode("");
+            setLoginMessage("Аккаунт Minecraft подтверждён: " + result.account.name);
+            setLoginBusy(false);
+            return;
+          }
+          setLoginMessage(result.message || "Вход не завершён. Попробуй ещё раз.");
+          setLoginBusy(false);
+        } catch (e) {
+          setError(e instanceof Error ? e.message : String(e));
+          setLoginBusy(false);
+        }
+      };
+      window.setTimeout(poll, info.interval * 1000);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setLoginBusy(false);
+    }
+    return () => { cancelled = true; };
+  }
+
+  async function logoutMicrosoft() {
+    if (!window.kafen) return;
+    await window.kafen.logoutMicrosoft();
+    setAccount(null);
+    setLoginCode("");
+    setLoginMessage("Вы вышли из Microsoft-аккаунта. Можно играть в офлайн-режиме.");
   }
 
   async function launch() {
@@ -85,8 +148,32 @@ export default function App() {
           <span className="eyebrow">ВЫБРАННАЯ ВЕРСИЯ</span>
           <strong className="selected-version">{selected?.id ?? "Не выбрана"}</strong>
           <p>{selected ? "Тип: " + selected.type + " · " + new Date(selected.releaseTime).toLocaleDateString() : "Выбери версию в каталоге."}</p>
-          <label className="field-label">Имя игрока (офлайн)</label>
-          <input className="text-field" value={username} maxLength={16} onChange={e => setUsername(e.target.value.replace(/[^a-zA-Z0-9_]/g, ""))} placeholder="KafenPlayer" />
+
+          <div className="account-panel">
+            <span className="eyebrow">MICROSOFT / MINECRAFT</span>
+            {account ? (
+              <>
+                <strong className="account-name">{account.name}</strong>
+                <p className="account-state">Лицензия Minecraft Java подтверждена.</p>
+                <button className="secondary-action" onClick={() => void logoutMicrosoft()}>Выйти из аккаунта</button>
+              </>
+            ) : (
+              <>
+                <label className="field-label">Client ID публичного приложения</label>
+                <input className="text-field" value={clientId} onChange={e => setClientId(e.target.value.trim())} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
+                <button className="secondary-action" disabled={!desktop || loginBusy || !clientId.trim()} onClick={() => void loginMicrosoft()}>
+                  {loginBusy ? "Ожидаем подтверждение…" : "Войти через Microsoft"}
+                </button>
+                {loginCode && <div className="login-code"><small>Код для страницы Microsoft</small><strong>{loginCode}</strong></div>}
+                {loginMessage && <p className="status-line">{loginMessage}</p>}
+              </>
+            )}
+          </div>
+
+          {!account && <>
+            <label className="field-label">Имя игрока (офлайн)</label>
+            <input className="text-field" value={username} maxLength={16} onChange={e => setUsername(e.target.value.replace(/[^a-zA-Z0-9_]/g, ""))} placeholder="KafenPlayer" />
+          </>}
           <label className="field-label">Путь к Java (необязательно)</label>
           <input className="text-field" value={javaPath} onChange={e => setJavaPath(e.target.value)} placeholder="java или полный путь к java.exe" />
           {desktop && <button className="secondary-action" onClick={() => void checkJava()}>Проверить Java</button>}
@@ -97,7 +184,7 @@ export default function App() {
           {progress && busy && <div className="progress-wrap"><div className="progress-track"><div className="progress-fill" style={{width: progress.percent + "%"}} /></div><small>{progress.percent}% · {progress.message}</small></div>}
           {error && <p className="error-line" role="alert">{error}</p>}
           {!desktop && <div className="selection-note">Для установки и запуска открой desktop-сборку KAFEN. В браузере доступен только каталог.</div>}
-          <div className="selection-note">Офлайн-режим предназначен для одиночной игры. Для авторизации на большинстве серверов потребуется Microsoft-вход и лицензия Minecraft.</div>
+          <div className="selection-note">Вход через Microsoft проверяет профиль и лицензию Minecraft Java. Если не входить, останется офлайн-режим для одиночной игры.</div>
         </aside>
       </section>
       <footer>© KAFEN Launcher · Независимый проект · Minecraft is a Mojang property.</footer>

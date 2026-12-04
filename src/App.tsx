@@ -6,6 +6,7 @@ type Progress = { versionId: string; phase: string; percent: number; message: st
 type Account = { name: string; id: string };
 type UpdateStatus = { event: string; version?: string; percent?: number; message?: string };
 type Profile = { id: string; name: string; createdAt: string };
+type ModFile = { name: string; enabled: boolean; size: number };
 
 export default function App() {
   const [selected, setSelected] = useState<MinecraftVersion | null>(null);
@@ -14,6 +15,8 @@ export default function App() {
   const [profileId, setProfileId] = useState("default");
   const [newProfileName, setNewProfileName] = useState("");
   const [profileBusy, setProfileBusy] = useState(false);
+  const [mods, setMods] = useState<ModFile[]>([]);
+  const [modsBusy, setModsBusy] = useState(false);
   const [username, setUsername] = useState("KafenPlayer");
   const [javaPath, setJavaPath] = useState("");
   const [progress, setProgress] = useState<Progress | null>(null);
@@ -36,6 +39,7 @@ export default function App() {
     if (!window.kafen) return;
     void window.kafen.getProfiles().then(setProfiles).catch(e => setError(String(e)));
     void refreshInstalled();
+    void window.kafen.getMods(profileId).then(setMods).catch(e => setError(String(e)));
     const stopProgress = window.kafen.onProgress(setProgress);
     const stopUpdates = window.kafen.onUpdateStatus(setUpdateStatus);
     void window.kafen.getMicrosoftAccount()
@@ -62,6 +66,38 @@ export default function App() {
     } finally {
       setBusy(false);
     }
+  }
+
+
+  async function refreshMods() {
+    if (window.kafen) setMods(await window.kafen.getMods(profileId));
+  }
+
+  async function importMods() {
+    if (!window.kafen) return;
+    setModsBusy(true); setError("");
+    try {
+      const result = await window.kafen.importMods(profileId);
+      setMods(result.mods);
+      setNotice(result.added ? "Добавлено модов: " + result.added : "Новые моды не выбраны.");
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    finally { setModsBusy(false); }
+  }
+
+  async function toggleMod(mod: ModFile) {
+    if (!window.kafen) return;
+    setModsBusy(true); setError("");
+    try { setMods(await window.kafen.toggleMod({ profileId, name: mod.name, enabled: !mod.enabled })); }
+    catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    finally { setModsBusy(false); }
+  }
+
+  async function removeMod(mod: ModFile) {
+    if (!window.kafen || !window.confirm("Удалить мод " + mod.name + " из профиля?")) return;
+    setModsBusy(true); setError("");
+    try { setMods(await window.kafen.removeMod({ profileId, name: mod.name })); setNotice("Мод удалён."); }
+    catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    finally { setModsBusy(false); }
   }
 
   async function addProfile() {
@@ -188,6 +224,14 @@ export default function App() {
           <div className="profile-create"><input className="text-field" value={newProfileName} maxLength={32} onChange={e => setNewProfileName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") void addProfile(); }} placeholder="Название нового профиля" aria-label="Название нового профиля" /><button className="secondary-action" disabled={profileBusy || newProfileName.trim().length < 2 || profiles.length >= 12} onClick={() => void addProfile()}>＋ Создать</button></div>
           {profileId !== "default" && <button className="profile-delete" disabled={profileBusy} onClick={() => void removeProfile()}>Удалить профиль и его файлы</button>}
         </div>
+      </section>}
+
+      {desktop && <section className="mods-panel">
+        <div className="mods-heading"><div><span className="eyebrow">MOD MANAGER · {profiles.find(p => p.id === profileId)?.name || "ПРОФИЛЬ"}</span><h2>Моды Minecraft</h2><p>Добавляй JAR-файлы в папку mods выбранного профиля, отключай и удаляй их.</p></div><span className="profile-count">{mods.length} модов</span></div>
+        <div className="mods-toolbar"><button className="primary-action" disabled={modsBusy} onClick={() => void importMods()}>＋ Добавить .jar</button><button className="secondary-action" disabled={modsBusy} onClick={() => void refreshMods()}>Обновить список</button></div>
+        {mods.length === 0 ? <div className="mods-empty">Пока нет модов. Выбери JAR-файлы кнопкой «Добавить .jar».</div> :
+          <div className="mods-list">{mods.map(mod => <div className="mod-row" key={mod.name}><div className="mod-info"><strong>{mod.name}</strong><small>{(mod.size / 1024 / 1024).toFixed(2)} МБ · {mod.enabled ? "Включён" : "Отключён"}</small></div><button className="secondary-action" disabled={modsBusy} onClick={() => void toggleMod(mod)}>{mod.enabled ? "Отключить" : "Включить"}</button><button className="mod-remove" disabled={modsBusy} onClick={() => void removeMod(mod)} aria-label={"Удалить " + mod.name}>Удалить</button></div>)}</div>}
+        <p className="mods-note">Важно: это менеджер файлов модов. Для их запуска нужна соответствующая версия Minecraft с установленным Fabric, Forge или Quilt. Совместимость JAR-файлов автоматически пока не проверяется. После изменения модов перезапусти игру.</p>
       </section>}
       <section className="workspace">
         <MinecraftVersionPicker selectedVersion={selected?.id} installedVersions={installed} onSelect={setSelected} onInstall={install} />

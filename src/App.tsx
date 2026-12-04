@@ -17,6 +17,8 @@ export default function App() {
   const [profileBusy, setProfileBusy] = useState(false);
   const [mods, setMods] = useState<ModFile[]>([]);
   const [modsBusy, setModsBusy] = useState(false);
+  const [loaderType, setLoaderType] = useState<"fabric" | "forge" | "quilt">("fabric");
+  const [loaderBusy, setLoaderBusy] = useState(false);
   const [username, setUsername] = useState("KafenPlayer");
   const [javaPath, setJavaPath] = useState("");
   const [progress, setProgress] = useState<Progress | null>(null);
@@ -68,6 +70,20 @@ export default function App() {
     }
   }
 
+
+
+  async function installSelectedLoader() {
+    if (!window.kafen || !selected) return;
+    setLoaderBusy(true); setBusy(true); setError("");
+    setNotice("Подготавливаем " + loaderType.toUpperCase() + " для Minecraft " + selected.id + "…");
+    try {
+      const result = await window.kafen.installLoader({ profileId, minecraftVersion: selected.id, loader: loaderType });
+      await refreshInstalled();
+      setSelected({ ...selected, id: result.versionId });
+      setNotice(result.loader.toUpperCase() + " " + result.loaderVersion + " установлен. Теперь можно запускать эту сборку.");
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    finally { setLoaderBusy(false); setBusy(false); }
+  }
 
   async function refreshMods() {
     if (window.kafen) setMods(await window.kafen.getMods(profileId));
@@ -239,6 +255,21 @@ export default function App() {
           <span className="eyebrow">ВЫБРАННАЯ ВЕРСИЯ</span>
           <strong className="selected-version">{selected?.id ?? "Не выбрана"}</strong>
           <p>{selected ? "Тип: " + selected.type + " · " + new Date(selected.releaseTime).toLocaleDateString() : "Выбери версию в каталоге."}</p>
+
+
+          {desktop && <div className="loader-installer">
+            <span className="eyebrow">MOD LOADERS</span>
+            <label className="field-label">Загрузчик модов для выбранной версии</label>
+            <div className="loader-controls">
+              <select className="text-field" value={loaderType} disabled={loaderBusy || !selected} onChange={e => setLoaderType(e.target.value as "fabric" | "forge" | "quilt")}>
+                <option value="fabric">Fabric (лёгкий и быстрый)</option>
+                <option value="forge">Forge (широкая поддержка модов)</option>
+                <option value="quilt">Quilt (экосистема Fabric)</option>
+              </select>
+              <button className="secondary-action" disabled={!selected || loaderBusy || busy} onClick={() => void installSelectedLoader()}>{loaderBusy ? "Устанавливаем…" : "Установить загрузчик"}</button>
+            </div>
+            <p className="loader-note">Устанавливается последняя стабильная версия загрузчика для выбранной версии Minecraft. Forge устанавливается официальным installer-файлом и требует Java.</p>
+          </div>}
 
           <div className="account-panel">
             <span className="eyebrow">MICROSOFT / MINECRAFT</span>

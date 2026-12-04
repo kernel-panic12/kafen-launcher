@@ -31,23 +31,27 @@
 <header class="guide-top"><a class="logo" href="/"><span>K</span><b>KAFEN</b><small>LAUNCHER</small></a><nav><a class="text-link" href="updates.html">Обновления</a>　<a class="text-link" href="/">← На главную</a></nav></header>
 <main>
 <section class="guide-hero">
-<div class="overline">HELP CENTER · WINDOWS</div>
+<div class="overline">HELP CENTER · WINDOWS / LINUX</div>
 <h1 style="font:800 clamp(30px,5vw,48px)/1.2 Orbitron;margin:18px 0">Установка <em style="color:#c28aff">KAFEN Launcher</em></h1>
-<p style="max-width:700px;color:#b1a6bd;line-height:1.9;font-size:14px">Краткая инструкция для тестовой версии 0.4.3 на Windows 10 и Windows 11.</p>
+<p style="max-width:700px;color:#b1a6bd;line-height:1.9;font-size:14px">Краткая инструкция для тестовой версии 0.4.3 на Windows 10/11 и Linux.</p>
 </section>
 <article class="guide-content">
 <div class="notice"><strong>Важно: это ранняя тестовая сборка.</strong><p>Полноценная проверка Microsoft/Xbox/Minecraft-авторизации и запуска игры на чистых системах ещё продолжается. Возможны ошибки. Перед тестированием сохрани резервную копию важных игровых данных.</p></div>
 <h2>1. Скачать установщик</h2>
 <p>Открой <a href="https://github.com/kernel-panic12/kafen-launcher/releases/tag/V0.4.3">релиз KAFEN Launcher 0.4.3 на GitHub</a> и скачай файл <code>KAFEN-Launcher-0.4.3-Setup.exe</code>. Размер файла — около 83 МБ.</p>
 <p>Загружай установщик только из официального репозитория проекта. Не скачивай сборки из неизвестных источников.</p>
-<h2>2. Установить приложение</h2>
+<h2>2. Скачать Linux-сборку</h2>
+<p>Linux-пакеты <strong>AppImage</strong> и <strong>DEB</strong> успешно собраны в <a href="https://github.com/kernel-panic12/kafen-launcher/actions/runs/47281206015">GitHub Actions — KAFEN desktop installers, запуск №34</a>. Открой запуск, найди раздел Artifacts и скачай <code>KAFEN-Linux</code>. GitHub упаковывает оба пакета в ZIP. Артефакт временный и доступен до 18 декабря 2026 года; для скачивания может потребоваться вход в GitHub.</p>
+<ol><li>Распакуй ZIP и выбери подходящий пакет.</li><li>Для AppImage выдай файлу право на запуск и открой его.</li><li>Для DEB установи пакет штатным установщиком программ своего дистрибутива.</li><li>Для запуска Minecraft установи Java подходящей версии.</li></ol>
+<p>Сборка Linux прошла CI на Ubuntu runner. Это подтверждает успешную упаковку, но не заменяет проверку запуска на твоём дистрибутиве и компьютере.</p>
+<h2>3. Установить приложение на Windows</h2>
 <ol>
 <li>Открой скачанный установщик.</li>
 <li>Прочитай предупреждения Windows и проверяй издателя/источник файла. Не запускай файл, если он получен не из релиза проекта.</li>
 <li>Следуй шагам установщика.</li>
 <li>После установки открой KAFEN Launcher.</li>
 </ol>
-<h2>3. Что есть в версии 0.4.3</h2>
+<h2>4. Что есть в версии 0.4.3</h2>
 <ul>
 <li>Каталог версий Minecraft Java Edition: релизы, снапшоты и старые alpha/beta-версии.</li>
 <li>Загрузка клиента, библиотек и игровых ресурсов.</li>
@@ -55,17 +59,17 @@
 <li>Локальный офлайн-профиль для одиночной игры.</li>
 <li>Подготовленный поток Microsoft Device Code sign-in — его полноценная сквозная проверка ещё не завершена.</li>
 </ul>
-<h2>4. Важные ограничения</h2>
+<h2>5. Важные ограничения</h2>
 <ul>
 <li>Для сетевой игры на серверах, требующих лицензионную авторизацию, необходим действительный аккаунт Microsoft с правом запуска Minecraft Java Edition.</li>
 <li>Офлайн-профиль не подтверждает владение Minecraft и не заменяет авторизацию Microsoft.</li>
 <li>Интеграции Fabric, Forge и Quilt, управление модами, несколько профилей, автоматическая загрузка Java и настройки памяти пока не заявлены как готовые функции текущего desktop-потока.</li>
 <li>Premium-функции пока планируются; платной подписки сейчас нет.</li>
-<li>Этот публичный установщик предназначен для Windows 10/11. Linux-сборка требует отдельной проверки перед публичным использованием.</li>
+<li>Linux-сборка AppImage/DEB успешно собрана, но ещё не прошла проверку установки и запуска на широком наборе дистрибутивов. Совместимость с конкретной системой не гарантируется до такого тестирования.</li>
 </ul>
-<h2>5. Обновления лаунчера</h2>
+<h2>6. Обновления лаунчера</h2>
 <p>История версий, заметки к релизам и доступные установщики публикуются на <a href="updates.html">странице обновлений KAFEN Launcher</a>. Перед установкой новой версии закрой лаунчер и следуй инструкции к релизу.</p>
-<h2>6. Где сообщить об ошибке</h2>
+<h2>7. Где сообщить об ошибке</h2>
 <p>Если заметил проблему, открой <a href="https://github.com/kernel-panic12/kafen-launcher/issues">раздел Issues на GitHub</a> и опиши, что делал перед появлением ошибки. Не публикуй пароли, коды входа, токены или личные данные.</p>
 <p><a class="button" href="https://github.com/kernel-panic12/kafen-launcher/releases/download/V0.4.3/KAFEN-Launcher-0.4.3-Setup.exe">↓ Скачать KAFEN Launcher 0.4.3</a></p>
 </article>

@@ -44,6 +44,6 @@ A GitHub Release with installer files is created automatically when a version ta
 
 ## Security and limitations
 
-Microsoft passwords are entered only on Microsoft's own website. KAFEN does not ask for or store a password or client secret. Refresh tokens are encrypted with the operating system-backed Electron safeStorage API; access tokens remain in memory. Do not share device codes, tokens, or account credentials.
+Microsoft passwords are entered only on Microsoft's own website. KAFEN does not ask for or store a password or client secret. Refresh tokens use Electron safeStorage (Windows DPAPI; Linux requires GNOME Keyring or KWallet). If Linux has no protected keyring, KAFEN refuses to save the token. Access tokens remain in memory. Do not share device codes, tokens, or account credentials.
 
 Offline mode is not Microsoft authentication and does not prove Minecraft ownership. Online-mode servers require a valid authenticated account. A successful source build does not replace testing installation and launch on clean systems.

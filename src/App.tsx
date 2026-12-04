@@ -4,6 +4,7 @@ import type { MinecraftVersion } from "./services/minecraftVersions";
 
 type Progress = { versionId: string; phase: string; percent: number; message: string };
 type Account = { name: string; id: string };
+type UpdateStatus = { event: string; version?: string; percent?: number; message?: string };
 
 export default function App() {
   const [selected, setSelected] = useState<MinecraftVersion | null>(null);
@@ -19,6 +20,7 @@ export default function App() {
   const [loginCode, setLoginCode] = useState("");
   const [loginMessage, setLoginMessage] = useState("");
   const [loginBusy, setLoginBusy] = useState(false);
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus>({ event: "idle" });
   const desktop = Boolean(window.kafen);
 
   async function refreshInstalled() {
@@ -29,10 +31,11 @@ export default function App() {
     void refreshInstalled();
     if (!window.kafen) return;
     const stopProgress = window.kafen.onProgress(setProgress);
+    const stopUpdates = window.kafen.onUpdateStatus(setUpdateStatus);
     void window.kafen.getMicrosoftAccount()
       .then(setAccount)
       .catch(() => setLoginMessage("Сохранённую сессию не удалось восстановить. Войди снова."));
-    return stopProgress;
+    return () => { stopProgress(); stopUpdates(); };
   }, []);
 
   async function install(version: MinecraftVersion) {
@@ -135,13 +138,14 @@ export default function App() {
     <main className="app-shell">
       <header className="topbar">
         <a className="brand" href="#"><span className="brand-mark">K</span><span><b>KAFEN</b><small>LAUNCHER</small></span></a>
-        <span className="build-tag">{desktop ? "DESKTOP PREVIEW" : "WEB VERSION HUB"}</span>
+        <span className="build-tag">{desktop ? "KAFEN 0.5.0 PREVIEW" : "WEB VERSION HUB"}</span>
       </header>
       <section className="welcome">
         <p className="eyebrow">ТВОЯ ИГРА — ТВОИ ПРАВИЛА</p>
         <h1>Выбери свою <em>версию.</em></h1>
         <p className="intro">Официальный каталог Minecraft Java Edition: от релизов 1.0 до актуальных версий, включая снапшоты и старые Beta/Alpha.</p>
       </section>
+      {desktop && <section style={{margin:"18px auto",maxWidth:1180,padding:"16px 20px",border:"1px solid #8b5cf655",borderRadius:14,background:"#151020"}} aria-live="polite"><div className="eyebrow">ОБНОВЛЕНИЯ KAFEN</div><p style={{margin:"8px 0",color:"#d9c9ee"}}>{updateStatus.event==="checking"?"Проверяем наличие обновлений…":updateStatus.event==="available"?"Доступна новая версия "+(updateStatus.version||"")+".":updateStatus.event==="download-progress"?"Загрузка обновления: "+(updateStatus.percent??0)+"%":updateStatus.event==="downloaded"?"Обновление "+(updateStatus.version||"")+" загружено. Перезапусти KAFEN для установки.":updateStatus.event==="not-available"?"У тебя последняя версия KAFEN.":updateStatus.event==="error"?"Не удалось проверить/загрузить обновление: "+(updateStatus.message||"ошибка"):"KAFEN может проверять обновления и устанавливать их после подтверждения."}</p><div style={{display:"flex",gap:10,flexWrap:"wrap"}}><button className="secondary-action" onClick={()=>void window.kafen!.checkForUpdates().catch(e=>setUpdateStatus({event:"error",message:String(e)}))}>Проверить обновления</button>{updateStatus.event==="available"&&<button className="primary-action" onClick={()=>void window.kafen!.downloadUpdate().catch(e=>setUpdateStatus({event:"error",message:String(e)}))}>Скачать обновление</button>}{updateStatus.event==="downloaded"&&<button className="primary-action" onClick={()=>void window.kafen!.installUpdate()}>Перезапустить и установить</button>}</div></section>}
       <section className="workspace">
         <MinecraftVersionPicker selectedVersion={selected?.id} installedVersions={installed} onSelect={setSelected} onInstall={install} />
         <aside className="selection-card">

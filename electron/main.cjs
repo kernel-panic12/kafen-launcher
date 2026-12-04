@@ -35,11 +35,35 @@ function offlineUuid(name){const b=crypto.createHash("md5").update("OfflinePlaye
 function sub(s,v){return String(s).replace(/\$\{([^}]+)\}/g,(_,k)=>v[k]??"")}
 function argValues(item,features,vars){if(typeof item==="string")return[sub(item,vars)];if(!allowed(item.rules,features))return[];const v=Array.isArray(item.value)?item.value:[item.value];return v.map(x=>sub(x,vars))}
 async function metadataFor(id){const m=await(await fetch(ROOT)).json();const entry=m.versions.find(x=>x.id===id);if(!entry)throw new Error("Версия не найдена в каталоге Mojang.");const r=await fetch(entry.url);if(!r.ok)throw new Error("Не удалось получить JSON версии.");return r.json()}
-async function installVersion(id){
+const PROFILE_FILE=()=>path.join(app.getPath("userData"),"profiles.json");
+const DEFAULT_PROFILE={id:"default",name:"Основной профиль",createdAt:"2026-01-01T00:00:00.000Z"};
+async function readProfiles(){
+ try{const parsed=JSON.parse(await fsp.readFile(PROFILE_FILE(),"utf8"));if(Array.isArray(parsed)&&parsed.some(p=>p.id==="default"))return parsed}catch{}
+ await fsp.writeFile(PROFILE_FILE(),JSON.stringify([DEFAULT_PROFILE],null,2));
+ return [DEFAULT_PROFILE];
+}
+function profileGameDir(id){if(typeof id!=="string"||! /^[a-z0-9-]{1,40}$/.test(id))throw new Error("Некорректный профиль.");return path.join(app.getPath("userData"),"profiles",id,"minecraft")}
+async function requireProfile(id){const profiles=await readProfiles();const p=profiles.find(x=>x.id===(id||"default"));if(!p)throw new Error("Профиль не найден. Обнови список профилей.");return p}
+async function createProfile(name){
+ const clean=String(name||"").trim().replace(/\s+/g," ").slice(0,32);
+ if(clean.length<2)throw new Error("Название профиля должно содержать от 2 до 32 символов.");
+ const profiles=await readProfiles();if(profiles.length>=12)throw new Error("Можно создать не более 12 профилей.");
+ const id=crypto.randomUUID().slice(0,8),profile={id,name:clean,createdAt:new Date().toISOString()};
+ profiles.push(profile);await fsp.writeFile(PROFILE_FILE(),JSON.stringify(profiles,null,2));
+ await fsp.mkdir(profileGameDir(id),{recursive:true});return profile;
+}
+async function deleteProfile(id){
+ if(id==="default")throw new Error("Основной профиль нельзя удалить.");
+ const profiles=await readProfiles(),next=profiles.filter(p=>p.id!==id);
+ if(next.length===profiles.length)throw new Error("Профиль не найден.");
+ await fsp.writeFile(PROFILE_FILE(),JSON.stringify(next,null,2));
+ await fsp.rm(path.join(app.getPath("userData"),"profiles",id),{recursive:true,force:true});return next;
+}
+async function installVersion(id,profileId="default"){
  assertVersionId(id);
  if(activeInstall)throw new Error("Установка уже выполняется.");activeInstall=true;
  try{
-  const game=path.join(app.getPath("userData"),"minecraft"),vdir=path.join(game,"versions",id),libs=path.join(game,"libraries"),assets=path.join(game,"assets");
+  await requireProfile(profileId);\n  const game=profileGameDir(profileId),vdir=path.join(game,"versions",id),libs=path.join(game,"libraries"),assets=path.join(game,"assets");
   await Promise.all([fsp.mkdir(vdir,{recursive:true}),fsp.mkdir(libs,{recursive:true}),fsp.mkdir(assets,{recursive:true})]);
   sendProgress({versionId:id,phase:"metadata",percent:1,message:"Получаем метаданные Mojang…"});
   const meta=await metadataFor(id);await fsp.writeFile(path.join(vdir,id+".json"),JSON.stringify(meta,null,2));
@@ -74,10 +98,10 @@ async function installVersion(id){
   sendProgress({versionId:id,phase:"done",percent:100,message:"Minecraft "+id+" установлен."});return{versionId:id,gameDir:game};
  }finally{activeInstall=false}
 }
-async function launchVersion({versionId,username,javaPath}){
+async function launchVersion({versionId,username,javaPath,profileId="default"}){
  assertVersionId(versionId);
  if(runningGame&&!runningGame.killed)throw new Error("Minecraft уже запущен.");
- const game=path.join(app.getPath("userData"),"minecraft"),vdir=path.join(game,"versions",versionId),meta=JSON.parse(await fsp.readFile(path.join(vdir,versionId+".json"),"utf8"));
+ await requireProfile(profileId);\n const game=profileGameDir(profileId),vdir=path.join(game,"versions",versionId),meta=JSON.parse(await fsp.readFile(path.join(vdir,versionId+".json"),"utf8"));
  const jar=path.join(vdir,versionId+".jar");await fsp.access(jar);
  const authenticated = microsoftAuth ? await microsoftAuth.getLaunchSession() : null;
  const name=authenticated?.profile.name || String(username||"KafenPlayer").replace(/[^a-zA-Z0-9_]/g,"").slice(0,16)||"KafenPlayer";
@@ -109,9 +133,12 @@ function createWindow(){mainWindow=new BrowserWindow({width:1200,height:820,minW
 ipcMain.handle("update:check",async()=>{if(!app.isPackaged)throw new Error("Проверка обновлений доступна в установленной версии KAFEN.");if(!updaterSupported())throw new Error("Автообновление Linux доступно в AppImage. Для DEB установи новую версию вручную.");return autoUpdater.checkForUpdates()});
 ipcMain.handle("update:download",async()=>{if(!app.isPackaged)throw new Error("Скачивание обновления доступно в установленной версии KAFEN.");if(!updaterSupported())throw new Error("Автообновление Linux доступно в AppImage. Для DEB установи новую версию вручную.");return autoUpdater.downloadUpdate()});
 ipcMain.handle("update:install",()=>{if(!app.isPackaged)throw new Error("Установка обновления доступна в установленной версии KAFEN.");autoUpdater.quitAndInstall(false,true);return{ok:true}});
-ipcMain.handle("minecraft:install",(_e,id)=>installVersion(String(id)));
+ipcMain.handle("profiles:list",()=>readProfiles());
+ipcMain.handle("profiles:create",(_e,name)=>createProfile(name));
+ipcMain.handle("profiles:delete",(_e,id)=>deleteProfile(String(id)));
+ipcMain.handle("minecraft:install",(_e,args)=>installVersion(String(args?.versionId||""),String(args?.profileId||"default")));
 ipcMain.handle("minecraft:launch",(_e,args)=>launchVersion(args||{}));
-ipcMain.handle("minecraft:installed",async()=>{const p=path.join(app.getPath("userData"),"minecraft","versions");try{return(await fsp.readdir(p,{withFileTypes:true})).filter(x=>x.isDirectory()).map(x=>x.name)}catch{return[]}});
+ipcMain.handle("minecraft:installed",async(_e,profileId)=>{await requireProfile(profileId);const p=path.join(profileGameDir(profileId),"versions");try{return(await fsp.readdir(p,{withFileTypes:true})).filter(x=>x.isDirectory()).map(x=>x.name)}catch{return[]}});
 ipcMain.handle("minecraft:java-check",async(_e,p)=>{try{const r=await execFileAsync(p?.trim()||"java",["-version"],{windowsHide:true});return{ok:true,version:r.stderr||r.stdout}}catch(e){return{ok:false,error:e.message}}});
 ipcMain.handle("auth:start",async(_e,clientId)=>{if(!microsoftAuth)throw new Error("Авторизация ещё загружается.");const info=await microsoftAuth.start(clientId);await shell.openExternal(info.verificationUri);return info;});
 ipcMain.handle("auth:poll",async()=>microsoftAuth.poll());

@@ -47,7 +47,10 @@ class MicrosoftAuth {
 
   async saveSecure(data) {
     if (!safeStorage.isEncryptionAvailable()) {
-      throw new Error("Защищённое хранилище Windows недоступно. Вход отменён, токен не будет сохранён открытым текстом.");
+      throw new Error("Системное защищённое хранилище недоступно. Вход отменён, токен не будет сохранён открытым текстом.");
+    }
+    if (process.platform === "linux" && safeStorage.getSelectedStorageBackend() === "basic_text") {
+      throw new Error("В Linux не найден системный менеджер паролей (GNOME Keyring/KWallet). Настрой его, чтобы KAFEN мог безопасно сохранить сессию.");
     }
     await fs.mkdir(this.userDataPath, { recursive: true });
     const encrypted = safeStorage.encryptString(JSON.stringify(data));

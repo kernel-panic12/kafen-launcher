@@ -40,6 +40,8 @@ const DEFAULT_PROFILE={id:"default",name:"Основной профиль",creat
 async function readProfiles(){
  try{const parsed=JSON.parse(await fsp.readFile(PROFILE_FILE(),"utf8"));if(Array.isArray(parsed)&&parsed.some(p=>p.id==="default"))return parsed}catch{}
  await fsp.writeFile(PROFILE_FILE(),JSON.stringify([DEFAULT_PROFILE],null,2));
+ const legacy=path.join(app.getPath("userData"),"minecraft"),target=profileGameDir("default");
+ try{await fsp.access(path.join(legacy,"versions"));await fsp.mkdir(path.dirname(target),{recursive:true});await fsp.rename(legacy,target)}catch{}
  return [DEFAULT_PROFILE];
 }
 function profileGameDir(id){if(typeof id!=="string"||! /^[a-z0-9-]{1,40}$/.test(id))throw new Error("Некорректный профиль.");return path.join(app.getPath("userData"),"profiles",id,"minecraft")}
@@ -63,7 +65,8 @@ async function installVersion(id,profileId="default"){
  assertVersionId(id);
  if(activeInstall)throw new Error("Установка уже выполняется.");activeInstall=true;
  try{
-  await requireProfile(profileId);\n  const game=profileGameDir(profileId),vdir=path.join(game,"versions",id),libs=path.join(game,"libraries"),assets=path.join(game,"assets");
+  await requireProfile(profileId);
+  const game=profileGameDir(profileId),vdir=path.join(game,"versions",id),libs=path.join(game,"libraries"),assets=path.join(game,"assets");
   await Promise.all([fsp.mkdir(vdir,{recursive:true}),fsp.mkdir(libs,{recursive:true}),fsp.mkdir(assets,{recursive:true})]);
   sendProgress({versionId:id,phase:"metadata",percent:1,message:"Получаем метаданные Mojang…"});
   const meta=await metadataFor(id);await fsp.writeFile(path.join(vdir,id+".json"),JSON.stringify(meta,null,2));
@@ -101,7 +104,8 @@ async function installVersion(id,profileId="default"){
 async function launchVersion({versionId,username,javaPath,profileId="default"}){
  assertVersionId(versionId);
  if(runningGame&&!runningGame.killed)throw new Error("Minecraft уже запущен.");
- await requireProfile(profileId);\n const game=profileGameDir(profileId),vdir=path.join(game,"versions",versionId),meta=JSON.parse(await fsp.readFile(path.join(vdir,versionId+".json"),"utf8"));
+ await requireProfile(profileId);
+ const game=profileGameDir(profileId),vdir=path.join(game,"versions",versionId),meta=JSON.parse(await fsp.readFile(path.join(vdir,versionId+".json"),"utf8"));
  const jar=path.join(vdir,versionId+".jar");await fsp.access(jar);
  const authenticated = microsoftAuth ? await microsoftAuth.getLaunchSession() : null;
  const name=authenticated?.profile.name || String(username||"KafenPlayer").replace(/[^a-zA-Z0-9_]/g,"").slice(0,16)||"KafenPlayer";

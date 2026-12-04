@@ -210,12 +210,26 @@ async function launchVersion({versionId,username,javaPath,profileId="default"}){
  assertVersionId(versionId);
  if(runningGame&&!runningGame.killed)throw new Error("Minecraft уже запущен.");
  await requireProfile(profileId);
- const game=profileGameDir(profileId),vdir=path.join(game,"versions",versionId),meta=JSON.parse(await fsp.readFile(path.join(vdir,versionId+".json"),"utf8"));
- const jar=path.join(vdir,versionId+".jar");await fsp.access(jar);
+ const game=profileGameDir(profileId),vdir=path.join(game,"versions",versionId);
+ let meta=JSON.parse(await fsp.readFile(path.join(vdir,versionId+".json"),"utf8"));
+ let jar=path.join(vdir,versionId+".jar"),nativeVersionDir=vdir;
+ if(meta.inheritsFrom){
+  const parentId=assertVersionId(meta.inheritsFrom),parentDir=path.join(game,"versions",parentId);
+  const parent=JSON.parse(await fsp.readFile(path.join(parentDir,parentId+".json"),"utf8"));
+  meta={...parent,...meta,libraries:[...(parent.libraries||[]),...(meta.libraries||[])],
+   arguments:{...(parent.arguments||{}),...(meta.arguments||{}),
+    jvm:[...(parent.arguments?.jvm||[]),...(meta.arguments?.jvm||[])],
+    game:[...(parent.arguments?.game||[]),...(meta.arguments?.game||[])]},
+   downloads:parent.downloads,assetIndex:parent.assetIndex,assets:parent.assets,
+   javaVersion:meta.javaVersion||parent.javaVersion};
+  try{await fsp.access(jar)}catch{jar=path.join(parentDir,parentId+".jar")}
+  nativeVersionDir=parentDir;
+ }
+ await fsp.access(jar);
  const authenticated = microsoftAuth ? await microsoftAuth.getLaunchSession() : null;
  const name=authenticated?.profile.name || String(username||"KafenPlayer").replace(/[^a-zA-Z0-9_]/g,"").slice(0,16)||"KafenPlayer";
  const uuid=authenticated?.profile.id || offlineUuid(name), accessToken=authenticated?.accessToken || "0", userType=authenticated ? "msa" : "legacy";
- const userProperties=authenticated ? "[]" : "{}", assets=path.join(game,"assets"),natives=path.join(vdir,"natives"),cp=[];
+ const userProperties=authenticated ? "[]" : "{}", assets=path.join(game,"assets"),natives=path.join(nativeVersionDir,"natives"),cp=[];
  for(const lib of meta.libraries||[]){if(!allowed(lib.rules))continue;const a=lib.downloads?.artifact;if(a)cp.push(safeChild(path.join(game,"libraries"),a.path));else if(lib.name){const[g,n,v,c]=lib.name.split(":");cp.push(path.join(game,"libraries",g.replace(/\./g,"/"),n,v,(c?n+"-"+v+"-"+c:n+"-"+v)+".jar"))}}
  const sep=path.delimiter,classpath=[...cp,jar].join(sep),vars={auth_player_name:name,version_name:versionId,game_directory:game,assets_root:assets,assets_index_name:meta.assets||meta.assetIndex?.id||"legacy",auth_uuid:uuid,auth_access_token:accessToken,auth_session:"token:"+accessToken,user_properties:userProperties,auth_properties:"{}",game_assets:assets,clientid:"",auth_xuid:authenticated?.xuid||"",user_type:userType,version_type:meta.type||"release",natives_directory:natives,launcher_name:"KAFEN",launcher_version:"0.4.2",classpath,classpath_separator:sep};
  const features={is_demo_user:false,has_custom_resolution:false},args=[];

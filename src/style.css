@@ -64,3 +64,33 @@ footer{order:7;padding:8px 0 0;color:#766987;font-size:11px;text-align:center}
 @media(max-width:900px){.workspace{grid-template-columns:1fr}.selection-card{position:static}}
 @media(max-width:620px){.app-shell{padding:14px 12px 22px;gap:15px}.topbar{padding-bottom:14px}.brand-mark{width:39px;height:39px}.build-tag{font-size:8px;padding:7px 9px}.welcome{padding:25px 20px;border-radius:18px}.welcome h1{font-size:36px}.intro{font-size:12px}.selection-card,.profiles-panel,.mods-panel{padding:16px;border-radius:16px}.profile-controls{grid-template-columns:1fr}.profile-create{flex-wrap:wrap}.profile-create .text-field{min-width:0;flex:1}.profile-create .secondary-action{width:auto}.mod-row{flex-wrap:wrap}.mod-info{flex-basis:100%}.mod-row .secondary-action{margin-left:auto}.loader-controls{grid-template-columns:1fr}.loader-controls .secondary-action{width:100%}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
+
+
+/* Legacy Launcher-inspired compact desktop layout */
+.app-shell{width:min(1540px,100%);padding:18px 22px 22px;display:grid;grid-template-columns:208px minmax(0,1fr);grid-template-rows:auto auto auto auto;gap:15px 20px;align-items:start}
+.topbar{grid-column:1/-1;grid-row:1;padding:0 4px 13px}
+.legacy-sidebar{grid-column:1;grid-row:2/8;position:sticky;top:14px;min-height:calc(100vh - 100px);padding:15px 12px;border:1px solid #30283b;border-radius:13px;background:linear-gradient(180deg,#17151e,#100f16);display:flex;flex-direction:column;gap:5px;box-shadow:0 12px 35px #0005}
+.sidebar-caption{font-size:9px;letter-spacing:.18em;color:#81758f;font-weight:800;padding:8px 10px 10px}
+.nav-link{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:8px;text-decoration:none;color:#b9b1c5;font-size:12px;font-weight:600;border:1px solid transparent;transition:background .15s,color .15s}
+.nav-link:first-of-type{margin-top:2px}
+.nav-link> :first-child{font-size:18px;width:20px;text-align:center;color:#a98ad4}
+.nav-link:hover{background:#241c30;color:#fff}
+.nav-link.active{background:linear-gradient(90deg,#603d88,#39264e);border-color:#9065b8;color:#fff;box-shadow:inset 3px 0 #c69aff}
+.nav-link.active:first-letter{color:#e2c7ff}
+.sidebar-bottom{margin-top:auto;border-top:1px solid #ffffff12;padding-top:12px;display:flex;flex-direction:column;gap:4px}
+.sidebar-bottom small{font-size:10px;color:#a99db9;padding:0 10px}
+.welcome{grid-column:2;grid-row:2;padding:22px 28px;border-radius:13px;background:linear-gradient(100deg,#21172e,#17131e 70%);box-shadow:none}
+.welcome:after{font-size:210px;right:4%}
+.welcome h1{font-size:clamp(28px,3vw,40px);margin:8px 0}
+.welcome .intro{font-size:12px;max-width:560px}
+.app-shell>section[aria-live]{grid-column:2;grid-row:auto}
+.profiles-panel{grid-column:2;grid-row:auto;border-radius:12px;padding:16px}
+.mods-panel{grid-column:2;grid-row:auto;border-radius:12px;padding:16px}
+.workspace{grid-column:2;grid-row:auto;grid-template-columns:minmax(0,1fr) 330px;gap:14px}
+.selection-card{position:static;border-radius:12px;padding:16px}
+.selected-version{font-size:28px}
+.account-panel,.loader-installer{border-radius:9px;padding:11px}
+.primary-action,.secondary-action{border-radius:8px}
+footer{grid-column:2;grid-row:auto}
+@media(max-width:900px){.app-shell{grid-template-columns:1fr;padding:12px;gap:12px}.topbar,.legacy-sidebar,.welcome,.profiles-panel,.mods-panel,.workspace,footer,.app-shell>section[aria-live]{grid-column:1;grid-row:auto}.legacy-sidebar{position:static;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:8px}.sidebar-caption,.sidebar-bottom{display:none}.nav-link{justify-content:center;padding:10px 6px;font-size:11px}.nav-link span{display:inline}.welcome{padding:20px}.workspace{grid-template-columns:1fr}.selection-card{position:static}}
+@media(max-width:520px){.app-shell{padding:9px}.legacy-sidebar{grid-template-columns:repeat(3,minmax(0,1fr))}.nav-link{gap:6px;font-size:10px}.nav-link> :first-child{width:auto}.welcome h1{font-size:30px}.workspace{min-width:0}}

@@ -10,7 +10,7 @@ const SCOPE = "XboxLive.signin offline_access";
 async function readJson(response, label) {
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const detail = body.error_description || body.Message || body.message || body.error || ("HTTP " + response.status);
+    const detail = (body.error ? body.error + ": " : "") + (body.error_description || body.Message || body.message || body.errorMessage || body.error || ("HTTP " + response.status));
     throw new Error(label + ": " + detail);
   }
   return body;
@@ -151,7 +151,7 @@ class MicrosoftAuth {
     const headers = { Authorization: "Bearer " + mc.access_token, Accept: "application/json" };
     const entResponse = await fetch("https://api.minecraftservices.com/entitlements/mcstore", { headers });
     const entitlements = await readJson(entResponse, "Проверка лицензии Minecraft");
-    if (!Array.isArray(entitlements.items) || entitlements.items.length === 0) {
+    if (!Array.isArray(entitlements.items) || !entitlements.items.some((item) => item.name === "game_minecraft" || item.name === "product_minecraft")) {
       throw new Error("У этой Microsoft-учётной записи не найдена лицензия Minecraft Java Edition.");
     }
     const profileResponse = await fetch("https://api.minecraftservices.com/minecraft/profile", { headers });

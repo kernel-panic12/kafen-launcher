@@ -20,7 +20,7 @@ export default function App() {
   const [loaderType, setLoaderType] = useState<"fabric" | "forge" | "quilt">("fabric");
   const [loaderBusy, setLoaderBusy] = useState(false);
   const [username, setUsername] = useState("KafenPlayer");
-  const [javaPath, setJavaPath] = useState("");
+  const [javaPath, setJavaPath] = useState("");\n  const [javaBusy, setJavaBusy] = useState(false);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("Выбери версию Minecraft для установки.");
@@ -208,6 +208,18 @@ export default function App() {
     }
   }
 
+  async function installJava() {
+    if (!window.kafen || !selected) return;
+    setJavaBusy(true); setError(""); setNotice("Подбираем Java для Minecraft " + selected.id + "…");
+    try {
+      const result = await window.kafen.installJava(selected.id);
+      setJavaPath(result.path);
+      setNotice("Java " + result.major + " готова. Путь добавлен автоматически: " + result.path);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally { setJavaBusy(false); }
+  }
+
   async function checkJava() {
     if (!window.kafen) return;
     const result = await window.kafen.checkJava(javaPath);
@@ -298,7 +310,7 @@ export default function App() {
           </>}
           <label className="field-label">Путь к Java (необязательно)</label>
           <input className="text-field" value={javaPath} onChange={e => setJavaPath(e.target.value)} placeholder="java или полный путь к java.exe" />
-          {desktop && <button className="secondary-action" onClick={() => void checkJava()}>Проверить Java</button>}
+          {desktop && <button className="secondary-action" onClick={() => void checkJava()}>Проверить Java</button>\n          <button className="secondary-action" disabled={!selected || javaBusy || busy} onClick={() => void installJava()}>{javaBusy ? "Устанавливаем Java…" : "↓ Установить подходящую Java автоматически"}</button>}
           <button className="primary-action" disabled={!desktop || !selected || !isInstalled || busy} onClick={() => void launch()}>
             {busy ? "Подожди…" : "▶ Играть"}
           </button>

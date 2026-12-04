@@ -282,7 +282,61 @@ async function launchVersion({versionId,username,javaPath,profileId="default"}){
  child.on("error",()=>{logStream.end();if(runningGame===child)runningGame=null});
  return{started:true,versionId,username:name};
 }
-function createWindow(){mainWindow=new BrowserWindow({width:1200,height:820,minWidth:850,minHeight:620,backgroundColor:"#080610",webPreferences:{preload:path.join(__dirname,"preload.cjs"),contextIsolation:true,nodeIntegration:false,sandbox:true}});const u=process.env.VITE_DEV_SERVER_URL;if(u)mainWindow.loadURL(u);else mainWindow.loadFile(path.join(__dirname,"..","dist","index.html"))}
+
+function requiredJavaMajor(meta,versionId){
+ if(Number(meta?.javaVersion?.major)>0)return Number(meta.javaVersion.major);
+ const m=String(versionId).match(/^(\\d+)\\.(\\d+)(?:\\.(\\d+))?/);
+ if(!m)return 17;
+ const major=Number(m[1]),minor=Number(m[2]),patch=Number(m[3]||0);
+ if(major===1&&minor>=20&&patch>=5)return 21;
+ if(major===1&&minor>=18)return 17;
+ if(major===1&&minor===17)return 16;
+ return 8;
+}
+async function findJavaExecutable(root){
+ const wanted=process.platform==="win32"?"java.exe":"java";
+ async function walk(dir,depth){
+  if(depth>5)return null;
+  let entries;try{entries=await fsp.readdir(dir,{withFileTypes:true})}catch{return null}
+  for(const entry of entries){
+   const full=path.join(dir,entry.name);
+   if(entry.isFile()&&entry.name.toLowerCase()===wanted.toLowerCase())return full;
+   if(entry.isDirectory()){const found=await walk(full,depth+1);if(found)return found}
+  }
+  return null;
+ }
+ return walk(root,0);
+}
+async function installJavaForVersion(versionId){
+ assertVersionId(versionId);
+ const meta=await metadataFor(versionId),major=requiredJavaMajor(meta,versionId);
+ const arch=process.arch==="arm64"?"aarch64":process.arch==="x64"?"x64":null;
+ if(!arch)throw new Error("Автоматическая установка Java поддерживает только x64 и ARM64.");
+ const os=process.platform==="win32"?"windows":process.platform==="linux"?"linux":null;
+ if(!os)throw new Error("Автоматическая установка Java доступна в Windows и Linux.");
+ const root=path.join(app.getPath("userData"),"runtime","java-"+major);
+ const existing=await findJavaExecutable(root);
+ if(existing){
+  try{await execFileAsync(existing,["-version"],{windowsHide:true});return{path:existing,major,installed:false}}catch{}
+ }
+ sendProgress({versionId,phase:"java",percent:2,message:"Скачиваем Java "+major+" (Eclipse Temurin)…"});
+ const url="https://api.adoptium.net/v3/binary/latest/"+major+"/ga/"+os+"/"+arch+"/jre/hotspot/normal/eclipse?project=jdk";
+ const archive=path.join(app.getPath("temp"),"kafen-java-"+major+"-"+process.pid+".zip");
+ await downloadFile(url,archive);
+ sendProgress({versionId,phase:"java",percent:55,message:"Распаковываем Java "+major+"…"});
+ await fsp.rm(root,{recursive:true,force:true});
+ await fsp.mkdir(root,{recursive:true});
+ try{await extract(archive,{dir:root})}finally{await fsp.rm(archive,{force:true})}
+ const executable=await findJavaExecutable(root);
+ if(!executable)throw new Error("Архив Java распакован, но исполняемый файл не найден.");
+ if(process.platform==="linux")await fsp.chmod(executable,0o755);
+ const check=await execFileAsync(executable,["-version"],{windowsHide:true});
+ const textVersion=(check.stderr||"")+" "+(check.stdout||"");
+ if(!textVersion.includes(String(major)))throw new Error("Установленная Java не прошла проверку версии.");
+ sendProgress({versionId,phase:"java",percent:100,message:"Java "+major+" готова к запуску."});
+ return{path:executable,major,installed:true};
+}
+\nfunction createWindow(){mainWindow=new BrowserWindow({width:1200,height:820,minWidth:850,minHeight:620,backgroundColor:"#080610",webPreferences:{preload:path.join(__dirname,"preload.cjs"),contextIsolation:true,nodeIntegration:false,sandbox:true}});const u=process.env.VITE_DEV_SERVER_URL;if(u)mainWindow.loadURL(u);else mainWindow.loadFile(path.join(__dirname,"..","dist","index.html"))}
 ipcMain.handle("update:check",async()=>{if(!app.isPackaged)throw new Error("Проверка обновлений доступна в установленной версии KAFEN.");if(!updaterSupported())throw new Error("Автообновление Linux доступно в AppImage. Для DEB установи новую версию вручную.");return autoUpdater.checkForUpdates()});
 ipcMain.handle("update:download",async()=>{if(!app.isPackaged)throw new Error("Скачивание обновления доступно в установленной версии KAFEN.");if(!updaterSupported())throw new Error("Автообновление Linux доступно в AppImage. Для DEB установи новую версию вручную.");return autoUpdater.downloadUpdate()});
 ipcMain.handle("update:install",()=>{if(!app.isPackaged)throw new Error("Установка обновления доступна в установленной версии KAFEN.");autoUpdater.quitAndInstall(false,true);return{ok:true}});
@@ -297,7 +351,7 @@ ipcMain.handle("minecraft:install",(_e,args)=>installVersion(String(args?.versio
 ipcMain.handle("minecraft:install-loader",(_e,args)=>installLoader({profileId:String(args?.profileId||"default"),minecraftVersion:String(args?.minecraftVersion||""),loader:String(args?.loader||""),javaPath:String(args?.javaPath||"")}));
 ipcMain.handle("minecraft:launch",(_e,args)=>launchVersion(args||{}));
 ipcMain.handle("minecraft:installed",async(_e,profileId)=>{await requireProfile(profileId);const p=path.join(profileGameDir(profileId),"versions");try{return(await fsp.readdir(p,{withFileTypes:true})).filter(x=>x.isDirectory()).map(x=>x.name)}catch{return[]}});
-ipcMain.handle("minecraft:java-check",async(_e,p)=>{try{const r=await execFileAsync(p?.trim()||"java",["-version"],{windowsHide:true});return{ok:true,version:r.stderr||r.stdout}}catch(e){return{ok:false,error:e.message}}});
+ipcMain.handle("minecraft:java-install",(_e,versionId)=>installJavaForVersion(String(versionId||"")));\nipcMain.handle("minecraft:java-check",async(_e,p)=>{try{const r=await execFileAsync(p?.trim()||"java",["-version"],{windowsHide:true});return{ok:true,version:r.stderr||r.stdout}}catch(e){return{ok:false,error:e.message}}});
 ipcMain.handle("auth:start",async(_e,clientId)=>{if(!microsoftAuth)throw new Error("Авторизация ещё загружается.");const info=await microsoftAuth.start(clientId);await shell.openExternal(info.verificationUri);return info;});
 ipcMain.handle("auth:poll",async()=>microsoftAuth.poll());
 ipcMain.handle("auth:account",async()=>microsoftAuth.restore());

@@ -10,6 +10,7 @@ type ModFile = { name: string; enabled: boolean; size: number };
 
 export default function App() {
   const [selected, setSelected] = useState<MinecraftVersion | null>(null);
+  const [activeSection, setActiveSection] = useState("home");
   const [installed, setInstalled] = useState<string[]>([]);
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [profileId, setProfileId] = useState("default");
@@ -235,13 +236,23 @@ export default function App() {
         <a className="brand" href="#"><span className="brand-mark">K</span><span><b>KAFEN</b><small>LAUNCHER</small></span></a>
         <span className="build-tag">{desktop ? "KAFEN 0.5.0 PREVIEW" : "WEB VERSION HUB"}</span>
       </header>
-      <section className="welcome">
+      <nav className="legacy-sidebar" aria-label="Основная навигация">
+        <span className="sidebar-caption">МЕНЮ</span>
+        <a className={activeSection === "home" ? "nav-link active" : "nav-link"} href="#home" onClick={() => setActiveSection("home")}>⌂ <span>Главная</span></a>
+        <a className={activeSection === "versions" ? "nav-link active" : "nav-link"} href="#versions" onClick={() => setActiveSection("versions")}>▦ <span>Версии</span></a>
+        <a className={activeSection === "profiles" ? "nav-link active" : "nav-link"} href="#profiles" onClick={() => setActiveSection("profiles")}>▣ <span>Сборки</span></a>
+        <a className={activeSection === "mods" ? "nav-link active" : "nav-link"} href="#mods" onClick={() => setActiveSection("mods")}>✣ <span>Моды</span></a>
+        <a className={activeSection === "account" ? "nav-link active" : "nav-link"} href="#account" onClick={() => setActiveSection("account")}>◉ <span>Аккаунт</span></a>
+        <a className="nav-link" href="#settings" onClick={() => setActiveSection("settings")}>⚙ <span>Настройки</span></a>
+        <div className="sidebar-bottom"><span className="sidebar-caption">KAFEN CLIENT</span><small>{desktop ? "Desktop · Preview" : "Web · Preview"}</small></div>
+      </nav>
+      <section className="welcome" id="home">
         <p className="eyebrow">ТВОЯ ИГРА — ТВОИ ПРАВИЛА</p>
         <h1>Выбери свою <em>версию.</em></h1>
         <p className="intro">Официальный каталог Minecraft Java Edition: от релизов 1.0 до актуальных версий, включая снапшоты и старые Beta/Alpha.</p>
       </section>
       {desktop && <section style={{margin:"18px auto",maxWidth:1180,padding:"16px 20px",border:"1px solid #8b5cf655",borderRadius:14,background:"#151020"}} aria-live="polite"><div className="eyebrow">ОБНОВЛЕНИЯ KAFEN</div><p style={{margin:"8px 0",color:"#d9c9ee"}}>{updateStatus.event==="checking"?"Проверяем наличие обновлений…":updateStatus.event==="available"?"Доступна новая версия "+(updateStatus.version||"")+".":updateStatus.event==="download-progress"?"Загрузка обновления: "+(updateStatus.percent??0)+"%":updateStatus.event==="downloaded"?"Обновление "+(updateStatus.version||"")+" загружено. Перезапусти KAFEN для установки.":updateStatus.event==="not-available"?"У тебя последняя версия KAFEN.":updateStatus.event==="error"?"Не удалось проверить/загрузить обновление: "+(updateStatus.message||"ошибка"):"KAFEN может проверять обновления и устанавливать их после подтверждения."}</p><div style={{display:"flex",gap:10,flexWrap:"wrap"}}><button className="secondary-action" onClick={()=>void window.kafen!.checkForUpdates().catch(e=>setUpdateStatus({event:"error",message:String(e)}))}>Проверить обновления</button>{updateStatus.event==="available"&&<button className="primary-action" onClick={()=>void window.kafen!.downloadUpdate().catch(e=>setUpdateStatus({event:"error",message:String(e)}))}>Скачать обновление</button>}{updateStatus.event==="downloaded"&&<button className="primary-action" onClick={()=>void window.kafen!.installUpdate()}>Перезапустить и установить</button>}</div></section>}
-      {desktop && <section className="profiles-panel">
+      {desktop && <section className="profiles-panel" id="profiles">
         <div className="profiles-heading"><div><span className="eyebrow">УПРАВЛЕНИЕ СБОРКАМИ</span><h2>Профили Minecraft</h2><p>У каждого профиля свои версии, библиотеки, ресурсы и игровые файлы.</p></div><span className="profile-count">{profiles.length}/12</span></div>
         <div className="profile-controls">
           <label className="profile-select-label">Активный профиль
@@ -254,14 +265,14 @@ export default function App() {
         </div>
       </section>}
 
-      {desktop && <section className="mods-panel">
+      {desktop && <section className="mods-panel" id="mods">
         <div className="mods-heading"><div><span className="eyebrow">MOD MANAGER · {profiles.find(p => p.id === profileId)?.name || "ПРОФИЛЬ"}</span><h2>Моды Minecraft</h2><p>Добавляй JAR-файлы в папку mods выбранного профиля, отключай и удаляй их.</p></div><span className="profile-count">{mods.length} модов</span></div>
         <div className="mods-toolbar"><button className="primary-action" disabled={modsBusy} onClick={() => void importMods()}>＋ Добавить .jar</button><button className="secondary-action" disabled={modsBusy} onClick={() => void refreshMods()}>Обновить список</button></div>
         {mods.length === 0 ? <div className="mods-empty">Пока нет модов. Выбери JAR-файлы кнопкой «Добавить .jar».</div> :
           <div className="mods-list">{mods.map(mod => <div className="mod-row" key={mod.name}><div className="mod-info"><strong>{mod.name}</strong><small>{(mod.size / 1024 / 1024).toFixed(2)} МБ · {mod.enabled ? "Включён" : "Отключён"}</small></div><button className="secondary-action" disabled={modsBusy} onClick={() => void toggleMod(mod)}>{mod.enabled ? "Отключить" : "Включить"}</button><button className="mod-remove" disabled={modsBusy} onClick={() => void removeMod(mod)} aria-label={"Удалить " + mod.name}>Удалить</button></div>)}</div>}
         <p className="mods-note">Важно: это менеджер файлов модов. Для их запуска нужна соответствующая версия Minecraft с установленным Fabric, Forge или Quilt. Совместимость JAR-файлов автоматически пока не проверяется. После изменения модов перезапусти игру.</p>
       </section>}
-      <section className="workspace">
+      <section className="workspace" id="versions">
         <MinecraftVersionPicker selectedVersion={selected?.id} installedVersions={installed} onSelect={setSelected} onInstall={install} />
         <aside className="selection-card">
           <span className="eyebrow">ВЫБРАННАЯ ВЕРСИЯ</span>
@@ -283,7 +294,7 @@ export default function App() {
             <p className="loader-note">Устанавливается последняя стабильная версия загрузчика для выбранной версии Minecraft. Forge устанавливается официальным installer-файлом и требует Java.</p>
           </div>}
 
-          <div className="account-panel">
+          <div className="account-panel" id="account">
             <span className="eyebrow">MICROSOFT / MINECRAFT</span>
             {account ? (
               <>
@@ -308,10 +319,10 @@ export default function App() {
             <label className="field-label">Имя игрока (офлайн)</label>
             <input className="text-field" value={username} maxLength={16} onChange={e => setUsername(e.target.value.replace(/[^a-zA-Z0-9_]/g, ""))} placeholder="KafenPlayer" />
           </>}
-          <label className="field-label">Память для Minecraft: {memoryMb >= 1024 ? (memoryMb / 1024).toFixed(1) + " ГБ" : memoryMb + " МБ"}</label>          <input type="range" min="1024" max="8192" step="512" value={memoryMb} onChange={e => setMemoryMb(Number(e.target.value))} aria-label="Оперативная память для Minecraft" disabled={!desktop} />          <label className="field-label">Путь к Java (необязательно)</label>
+          <div id="settings"><label className="field-label">Память для Minecraft: {memoryMb >= 1024 ? (memoryMb / 1024).toFixed(1) + " ГБ" : memoryMb + " МБ"}</label>          <input type="range" min="1024" max="8192" step="512" value={memoryMb} onChange={e => setMemoryMb(Number(e.target.value))} aria-label="Оперативная память для Minecraft" disabled={!desktop} />          <label className="field-label">Путь к Java (необязательно)</label>
           <input className="text-field" value={javaPath} onChange={e => setJavaPath(e.target.value)} placeholder="java или полный путь к java.exe" />
           {desktop && <button className="secondary-action" onClick={() => void checkJava()}>Проверить Java</button>\n          <button className="secondary-action" disabled={!selected || javaBusy || busy} onClick={() => void installJava()}>{javaBusy ? "Устанавливаем Java…" : "↓ Установить подходящую Java автоматически"}</button>}
-          <button className="primary-action" disabled={!desktop || !selected || !isInstalled || busy} onClick={() => void launch()}>
+          </div><button className="primary-action" disabled={!desktop || !selected || !isInstalled || busy} onClick={() => void launch()}>
             {busy ? "Подожди…" : "▶ Играть"}
           </button>
           <p className="status-line">{notice}</p>

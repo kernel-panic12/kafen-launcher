@@ -2,6 +2,10 @@ export {};
 declare global {
  interface Window {
   kafen?: {
+   checkForUpdates():Promise<unknown>;
+   downloadUpdate():Promise<unknown>;
+   installUpdate():Promise<{ok:boolean}>;
+   onUpdateStatus(callback:(p:{event:string;version?:string;percent?:number;message?:string})=>void):()=>void;
    installVersion(id:string):Promise<{versionId:string;gameDir:string}>;
    launchVersion(args:{versionId:string;username:string;javaPath?:string}):Promise<{started:boolean;versionId:string;username:string}>;
    getInstalledVersions():Promise<string[]>;

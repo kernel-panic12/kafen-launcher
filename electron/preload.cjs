@@ -1,5 +1,9 @@
 const {contextBridge,ipcRenderer}=require("electron");
 contextBridge.exposeInMainWorld("kafen",{
+ checkForUpdates:()=>ipcRenderer.invoke("update:check"),
+ downloadUpdate:()=>ipcRenderer.invoke("update:download"),
+ installUpdate:()=>ipcRenderer.invoke("update:install"),
+ onUpdateStatus:callback=>{const listener=(_e,p)=>callback(p);ipcRenderer.on("update:status",listener);return()=>ipcRenderer.removeListener("update:status",listener)},
  installVersion:id=>ipcRenderer.invoke("minecraft:install",id),
  launchVersion:args=>ipcRenderer.invoke("minecraft:launch",args),
  getInstalledVersions:()=>ipcRenderer.invoke("minecraft:installed"),

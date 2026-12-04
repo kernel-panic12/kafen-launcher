@@ -308,7 +308,7 @@ export default function App() {
             <label className="field-label">Имя игрока (офлайн)</label>
             <input className="text-field" value={username} maxLength={16} onChange={e => setUsername(e.target.value.replace(/[^a-zA-Z0-9_]/g, ""))} placeholder="KafenPlayer" />
           </>}
-          <label className="field-label">Память для Minecraft: {memoryMb >= 1024 ? (memoryMb / 1024).toFixed(1) + " ГБ" : memoryMb + " МБ"}</label>\n          <input type="range" min="1024" max="8192" step="512" value={memoryMb} onChange={e => setMemoryMb(Number(e.target.value))} aria-label="Оперативная память для Minecraft" disabled={!desktop} />\n          <label className="field-label">Путь к Java (необязательно)</label>
+          <label className="field-label">Память для Minecraft: {memoryMb >= 1024 ? (memoryMb / 1024).toFixed(1) + " ГБ" : memoryMb + " МБ"}</label>          <input type="range" min="1024" max="8192" step="512" value={memoryMb} onChange={e => setMemoryMb(Number(e.target.value))} aria-label="Оперативная память для Minecraft" disabled={!desktop} />          <label className="field-label">Путь к Java (необязательно)</label>
           <input className="text-field" value={javaPath} onChange={e => setJavaPath(e.target.value)} placeholder="java или полный путь к java.exe" />
           {desktop && <button className="secondary-action" onClick={() => void checkJava()}>Проверить Java</button>\n          <button className="secondary-action" disabled={!selected || javaBusy || busy} onClick={() => void installJava()}>{javaBusy ? "Устанавливаем Java…" : "↓ Установить подходящую Java автоматически"}</button>}
           <button className="primary-action" disabled={!desktop || !selected || !isInstalled || busy} onClick={() => void launch()}>

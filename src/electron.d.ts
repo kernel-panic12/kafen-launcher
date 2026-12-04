@@ -17,7 +17,8 @@ declare global {
    installLoader(args:{profileId:string;minecraftVersion:string;loader:"fabric"|"forge"|"quilt";javaPath?:string}):Promise<{versionId:string;loader:string;loaderVersion:string;minecraftVersion:string}>;
    launchVersion(args:{versionId:string;username:string;javaPath?:string;profileId:string;memoryMb?:number}):Promise<{started:boolean;versionId:string;username:string}>;
    getInstalledVersions(profileId:string):Promise<string[]>;
-   checkJava(path?:string):Promise<{ok:boolean;version?:string;error?:string}>;\n   installJava(versionId:string):Promise<{path:string;major:number;installed:boolean}>;
+   checkJava(path?:string):Promise<{ok:boolean;version?:string;error?:string}>;
+   installJava(versionId:string):Promise<{path:string;major:number;installed:boolean}>;
    onProgress(callback:(p:{versionId:string;phase:string;percent:number;message:string})=>void):()=>void;
    startMicrosoftLogin(clientId:string):Promise<{userCode:string;verificationUri:string;message:string;interval:number}>;
    pollMicrosoftLogin():Promise<{status:"none"|"pending"|"expired"|"declined"|"complete";message?:string;interval?:number;account?:{name:string;id:string}} >;

@@ -28,13 +28,43 @@ autoUpdater.on("error",error=>sendUpdate("error",{message:String(error.message||
 function safeChild(base,child){const p=path.resolve(base,child);if(p!==base&&!p.startsWith(base+path.sep))throw new Error("Некорректный путь файла.");return p}
 function assertVersionId(id){if(typeof id!=="string"||! /^[A-Za-z0-9._-]{1,80}$/.test(id)||id==="."||id==="..")throw new Error("Некорректный номер версии Minecraft.");return id}
 async function hashFile(file){const h=crypto.createHash("sha1");await pipeline(fs.createReadStream(file),new Writable({write(c,e,cb){h.update(c);cb()}}));return h.digest("hex")}
-async function downloadFile(url,dest,sha1){await fsp.mkdir(path.dirname(dest),{recursive:true});try{const s=await fsp.stat(dest);if(s.size>0&&(!sha1||await hashFile(dest)===sha1))return}catch{}const r=await fetch(url);if(!r.ok||!r.body)throw new Error("Загрузка не удалась: HTTP "+r.status+" — "+url);const tmp=dest+".part";await pipeline(Readable.fromWeb(r.body),fs.createWriteStream(tmp));if(sha1&&await hashFile(tmp)!==sha1){await fsp.rm(tmp,{force:true});throw new Error("SHA-1 не совпадает: "+path.basename(dest))}await fsp.rm(dest,{force:true});await fsp.rename(tmp,dest)}
+async function downloadFile(url,dest,sha1){
+ const parsed=new URL(url);
+ if(parsed.protocol!=="https:")throw new Error("Разрешены только HTTPS-загрузки.");
+ await fsp.mkdir(path.dirname(dest),{recursive:true});
+ try{const s=await fsp.stat(dest);if(s.isFile()&&s.size>0&&(!sha1||await hashFile(dest)===sha1))return}catch{}
+ const tmp=dest+"."+process.pid+"."+crypto.randomUUID()+".part";
+ try{
+  const response=await fetch(parsed,{signal:AbortSignal.timeout(120000),headers:{Accept:"*/*"}});
+  if(!response.ok||!response.body)throw new Error("Загрузка не удалась: HTTP "+response.status+" — "+parsed.hostname);
+  await pipeline(Readable.fromWeb(response.body),fs.createWriteStream(tmp,{flags:"wx"}));
+  if(sha1&&await hashFile(tmp)!==String(sha1).toLowerCase())throw new Error("SHA-1 не совпадает: "+path.basename(dest));
+  await fsp.rm(dest,{force:true});
+  await fsp.rename(tmp,dest);
+ }catch(error){
+  await fsp.rm(tmp,{force:true}).catch(()=>{});
+  if(error.name==="TimeoutError"||error.name==="AbortError")throw new Error("Истекло время ожидания загрузки: "+path.basename(dest));
+  throw error;
+ }
+}
 function osName(){return process.platform==="win32"?"windows":process.platform==="darwin"?"osx":"linux"}
 function allowed(rules,features={}){if(!rules)return true;let ok=false;for(const r of rules){let match=!r.os||!r.os.name||r.os.name===osName();if(r.features)for(const [k,v] of Object.entries(r.features))if(features[k]!==v)match=false;if(match)ok=r.action==="allow"}return ok}
 function offlineUuid(name){const b=crypto.createHash("md5").update("OfflinePlayer:"+name).digest();b[6]=(b[6]&15)|48;b[8]=(b[8]&63)|128;const h=b.toString("hex");return h.slice(0,8)+"-"+h.slice(8,12)+"-"+h.slice(12,16)+"-"+h.slice(16,20)+"-"+h.slice(20)}
 function sub(s,v){return String(s).replace(/\$\{([^}]+)\}/g,(_,k)=>v[k]??"")}
 function argValues(item,features,vars){if(typeof item==="string")return[sub(item,vars)];if(!allowed(item.rules,features))return[];const v=Array.isArray(item.value)?item.value:[item.value];return v.map(x=>sub(x,vars))}
-async function metadataFor(id){const m=await(await fetch(ROOT)).json();const entry=m.versions.find(x=>x.id===id);if(!entry)throw new Error("Версия не найдена в каталоге Mojang.");const r=await fetch(entry.url);if(!r.ok)throw new Error("Не удалось получить JSON версии.");return r.json()}
+async function metadataFor(id){
+ const manifestResponse=await fetch(ROOT,{signal:AbortSignal.timeout(30000)});
+ if(!manifestResponse.ok)throw new Error("Не удалось получить каталог Mojang: HTTP "+manifestResponse.status+".");
+ const manifest=await manifestResponse.json();
+ if(!Array.isArray(manifest.versions))throw new Error("Каталог Mojang имеет неизвестный формат.");
+ const entry=manifest.versions.find(x=>x.id===id);
+ if(!entry)throw new Error("Версия не найдена в каталоге Mojang.");
+ const versionResponse=await fetch(entry.url,{signal:AbortSignal.timeout(30000)});
+ if(!versionResponse.ok)throw new Error("Не удалось получить JSON версии: HTTP "+versionResponse.status+".");
+ const metadata=await versionResponse.json();
+ if(!metadata||metadata.id!==id||!metadata.downloads||!metadata.mainClass)throw new Error("Метаданные версии Minecraft неполные или повреждены.");
+ return metadata;
+}
 const PROFILE_FILE=()=>path.join(app.getPath("userData"),"profiles.json");
 const DEFAULT_PROFILE={id:"default",name:"Основной профиль",createdAt:"2026-01-01T00:00:00.000Z"};
 async function readProfiles(){

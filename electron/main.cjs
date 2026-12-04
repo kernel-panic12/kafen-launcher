@@ -12,7 +12,7 @@ const execFileAsync = promisify(execFile);
 let mainWindow, activeInstall = false, runningGame = null;
 const ROOT = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
 function sendProgress(p){if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send("minecraft:progress",p)}
-function safeChild(base,child){const p=path.resolve(base,child);if(p!==base&&!p.startsWith(base+path.sep))throw new Error("Некорректный путь файла.");return p}
+function safeChild(base,child){const p=path.resolve(base,child);if(p!==base&&!p.startsWith(base+path.sep))throw new Error("Некорректный путь файла.");return p}\nfunction assertVersionId(id){if(typeof id!=="string"||! /^[A-Za-z0-9._-]{1,80}$/.test(id)||id==="."||id==="..")throw new Error("Некорректный номер версии Minecraft.");return id}
 async function hashFile(file){const h=crypto.createHash("sha1");await pipeline(fs.createReadStream(file),new Writable({write(c,e,cb){h.update(c);cb()}}));return h.digest("hex")}
 async function downloadFile(url,dest,sha1){await fsp.mkdir(path.dirname(dest),{recursive:true});try{const s=await fsp.stat(dest);if(s.size>0&&(!sha1||await hashFile(dest)===sha1))return}catch{}const r=await fetch(url);if(!r.ok||!r.body)throw new Error("Загрузка не удалась: HTTP "+r.status+" — "+url);const tmp=dest+".part";await pipeline(Readable.fromWeb(r.body),fs.createWriteStream(tmp));if(sha1&&await hashFile(tmp)!==sha1){await fsp.rm(tmp,{force:true});throw new Error("SHA-1 не совпадает: "+path.basename(dest))}await fsp.rm(dest,{force:true});await fsp.rename(tmp,dest)}
 function osName(){return process.platform==="win32"?"windows":process.platform==="darwin"?"osx":"linux"}
@@ -50,7 +50,7 @@ async function installVersion(id){
    if(idx.virtual||idx.map_to_resources){
     for(const [logical,obj] of Object.entries(idx.objects||{})){
      const source=path.join(assets,"objects",obj.hash.slice(0,2),obj.hash);
-     const target=idx.virtual?path.join(assets,"virtual",idx.id,logical):path.join(game,"resources",logical);
+     const target=idx.virtual?safeChild(path.join(assets,"virtual",idx.id),logical):safeChild(path.join(game,"resources"),logical);
      await fsp.mkdir(path.dirname(target),{recursive:true});
      try{await fsp.access(target)}catch{await fsp.copyFile(source,target)}
     }

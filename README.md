@@ -1,49 +1,54 @@
 # KAFEN Launcher
 
-**KAFEN Launcher** is a Minecraft Java launcher project for Windows 10/11 and Linux, with a purple-neon interface and a free core experience.
+**KAFEN Launcher** — независимый лаунчер Minecraft Java Edition для Windows 10/11 и Linux с фиолетовым интерфейсом и бесплатным базовым функционалом.
 
-## Implemented in the current development source
+## Реализовано в desktop-версии 0.7.0 Preview
 
-- Official Mojang version catalogue (releases, snapshots, old beta and alpha)
-- Electron desktop shell for Windows/Linux
-- Download of client JAR, libraries, native archives and indexed assets
-- SHA-1 verification of official downloads
-- Microsoft Device Code sign-in flow (requires the developer's public Client ID)
-- Xbox Live and XSTS token exchange, Minecraft Services login, Java entitlement and profile checks
-- Encrypted local storage for the Microsoft refresh token using Electron safeStorage
-- Authenticated Minecraft launch arguments for signed-in accounts
-- Local offline profile fallback for single-player use
-- Install progress, installed-version detection, Java check and local launch log
-- GitHub Actions workflows for Windows/Linux installer builds
+- Каталог Mojang: релизы, snapshots, старые Beta и Alpha.
+- Интерфейс в стиле классических Minecraft-лаунчеров: боковая навигация, панель быстрого запуска и выбор профиля на главном экране.
+- Установка клиента Minecraft, библиотек, native-файлов и ресурсов с проверкой SHA-1 официальных загрузок.
+- Запуск Minecraft через Java с аргументами из метаданных версий.
+- Автоматическая установка подходящей Java для Windows и Linux; проверка и выбор пути к Java.
+- Отдельные профили с независимыми игровыми каталогами.
+- Установка Fabric, Forge и Quilt.
+- Импорт, включение, отключение и удаление JAR-модов в выбранном профиле.
+- Настройка объёма памяти для Minecraft.
+- Microsoft Device Code sign-in, проверка Xbox/XSTS, Minecraft Services, лицензии Java и игрового профиля (требуется Client ID публичного приложения).
+- Защищённое хранение refresh token через Electron safeStorage.
+- Локальный офлайн-профиль для одиночной игры.
+- Прогресс установки, список установленных версий, журнал запуска и проверка обновлений.
+- Сборка установщиков Windows NSIS и Linux AppImage/DEB через GitHub Actions.
 
-## Planned / incomplete capabilities
+## Что ещё требует проверки
 
-- End-to-end Microsoft/Xbox/Minecraft sign-in testing with the project's registered Client ID
-- Testing authenticated launch on clean Windows and Linux installations
-- Fabric, Forge and Quilt integration in the current desktop flow
-- Local mod management, multiple profiles, Java auto-download and memory settings
-- Optional Premium features (backend and entitlement checks are not production-ready)
+- Сквозной тест Microsoft/Xbox/Minecraft-входа с зарегистрированным Client ID проекта.
+- Проверка запуска игры на чистых Windows и Linux системах.
+- Совместимость различных исторических версий Minecraft и соответствующих Java Runtime.
+- Совместимость модов и загрузчиков на разных версиях Minecraft.
+- Установка и запуск Linux-пакетов на разных дистрибутивах.
+- Проверка автообновления на опубликованном GitHub Release.
+- Premium-функции: backend, платежи и проверка прав пока не готовы.
 
-## Microsoft app setup
+## Настройка Microsoft
 
-KAFEN is a public desktop client and does not use a client secret. Register an application in Microsoft Entra, enable public-client/device-code authentication, and use the application's **Application (client) ID** in KAFEN. The sign-in flow requests `XboxLive.signin offline_access`, exchanges the Microsoft token with Xbox Live/XSTS, then checks Minecraft Services entitlements and the Java profile.
+KAFEN — публичное desktop-приложение и не использует client secret. Для Microsoft Device Code Flow нужен Application (client) ID публичного приложения Microsoft Entra с поддержкой личных Microsoft-аккаунтов и public-client/device-code flow.
 
-Official references:
-- [Microsoft device code flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-device-code)
-- [Microsoft app registration](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app)
+Официальные инструкции:
+- [Microsoft Device Code Flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-device-code)
+- [Регистрация приложения Microsoft](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app)
 
-The account must have an Xbox profile and a Minecraft Java entitlement. Family/account restrictions imposed by Microsoft or Xbox cannot be bypassed by KAFEN.
+Для входа в Minecraft Java нужен действительный аккаунт с лицензией и игровым профилем. KAFEN не обходит семейные или иные ограничения Microsoft/Xbox.
 
-## Build and download
+## Сборка и загрузки
 
-See `START_HERE_RU.md` for setup instructions and `BUILD_STATUS.md` for verification status.
+Смотри [START_HERE_RU.md](START_HERE_RU.md) для локального запуска и [BUILD_STATUS.md](BUILD_STATUS.md) для текущего статуса проверок.
 
-Every push to `main` starts the desktop installer workflow. When its jobs finish successfully, open the repository's **Actions** tab, select **KAFEN desktop installers**, open the latest successful run, and download the `KAFEN-Windows` or `KAFEN-Linux` artifact. Artifacts are temporary CI downloads, not signed public releases.
+Каждый push в `main` запускает desktop workflow. После успешной сборки открой GitHub → Actions → **KAFEN desktop installers** и скачай артефакт `KAFEN-Windows` или `KAFEN-Linux`. CI-артефакты временные и не являются постоянным релизом.
 
-A GitHub Release with installer files is created automatically when a version tag beginning with `v` is pushed, after both platform builds succeed.
+Публикация постоянного GitHub Release запускается тегом версии формата `v0.7.x` после успешной сборки обеих платформ.
 
-## Security and limitations
+## Безопасность и ограничения
 
-Microsoft passwords are entered only on Microsoft's own website. KAFEN does not ask for or store a password or client secret. Refresh tokens use Electron safeStorage (Windows DPAPI; Linux requires GNOME Keyring or KWallet). If Linux has no protected keyring, KAFEN refuses to save the token. Access tokens remain in memory. Do not share device codes, tokens, or account credentials.
+Пароль Microsoft вводится только на официальном сайте Microsoft. KAFEN не запрашивает и не хранит пароль или client secret. Refresh token хранится через Electron safeStorage (Windows DPAPI; Linux требует GNOME Keyring или KWallet). Если защищённого хранилища нет, KAFEN не сохраняет refresh token в открытом виде. Access token остаётся в памяти. Не передавай никому коды входа и токены.
 
-Offline mode is not Microsoft authentication and does not prove Minecraft ownership. Online-mode servers require a valid authenticated account. A successful source build does not replace testing installation and launch on clean systems.
+Офлайн-профиль не подтверждает владение Minecraft и предназначен для локальной одиночной игры. Для серверов с online-mode требуется действительный аккаунт с авторизацией. Успешная сборка не заменяет тестирование установки и запуска на реальных компьютерах.

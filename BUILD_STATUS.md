@@ -47,7 +47,7 @@
 
 - Последняя полная desktop-сборка коммита `9d03dd2` прошла успешно для Windows и Linux: [run 47468698496](https://github.com/kernel-panic12/kafen-launcher/actions/runs/47468698496). Windows installer проверен как PE/NSIS EXE; размер около 83 МБ.
 - Последняя web/type-check сборка коммита `9d03dd2` прошла успешно: [run 47468698547](https://github.com/kernel-panic12/kafen-launcher/actions/runs/47468698547).
-- Публикация preview-релиза `v0.7.0` автоматизирована; текущий workflow run [47469044346](https://github.com/kernel-panic12/kafen-launcher/actions/runs/47469044346) собирает установщики и после успешной упаковки публикует GitHub Release.
+- Preview-релиз `v0.7.0` опубликован: [GitHub Release](https://github.com/kernel-panic12/kafen-launcher/releases/tag/v0.7.0). В релиз добавлены Windows Setup EXE, Linux AppImage и DEB, а также файлы метаданных автообновления. Публикация прошла успешно в [workflow run 47469044346](https://github.com/kernel-panic12/kafen-launcher/actions/runs/47469044346).
 
 ## Linux notes
 

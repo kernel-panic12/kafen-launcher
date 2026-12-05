@@ -21,10 +21,10 @@ on:
         type: boolean
         default: false
       release_tag:
-        description: Release tag to create (for example v0.7.0)
+        description: Release tag to create (for example v0.7.1)
         required: false
         type: string
-        default: v0.7.0
+        default: v0.7.1
 
 permissions:
   contents: write
@@ -65,7 +65,7 @@ jobs:
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:
-          name: KAFEN-${{ matrix.platform }}
+          name: Kafen-${{ matrix.platform }}
           path: ${{ matrix.files }}
           if-no-files-found: error
           retention-days: 14
@@ -84,13 +84,13 @@ jobs:
       - name: Publish release assets
         uses: softprops/action-gh-release@v2
         with:
-          name: KAFEN Launcher 0.7.0
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v0.7.') && github.ref_name || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '' && inputs.release_tag || 'v0.7.0') }}
+          name: Kafen Launcher 0.7.1
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v0.7.') && github.ref_name || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '' && inputs.release_tag || 'v0.7.1') }}
           prerelease: true
           files: release-assets/*
           generate_release_notes: true
           body: |
-            ## KAFEN Launcher 0.7.0 — Preview
+            ## Kafen Launcher 0.7.1 — Preview
 
             Предварительный выпуск для Windows x64 и Linux x64.
 

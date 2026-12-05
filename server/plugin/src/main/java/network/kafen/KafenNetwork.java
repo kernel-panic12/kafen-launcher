@@ -1,6 +1,7 @@
 package network.kafen;
 
 import org.bukkit.*;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.block.Block;
 import org.bukkit.block.Chest;
 import org.bukkit.command.*;
@@ -14,6 +15,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class KafenNetwork extends JavaPlugin implements Listener, CommandExecutor {
     private final Map<String, Match> matches = new HashMap<>();
@@ -21,6 +23,7 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
     private final Map<UUID, String> playerTeam = new HashMap<>();
     private static final String MENU_TITLE = ChatColor.DARK_PURPLE + "KAFEN NETWORK";
     private final Random random = new Random();
+    private final Map<UUID, String> rankPrefixCache = new ConcurrentHashMap<>();
 
     @Override public void onEnable() {
         saveDefaultConfig();
@@ -30,7 +33,7 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
     }
 
     @Override public void onDisable() {
-        for (Match match : matches.values()) finish(match, null, "Сервер перезапускается.");
+        for (Match match : new ArrayList<>(matches.values())) finish(match, null, "Сервер перезапускается.");
     }
 
     private ItemStack item(Material material, String name, String... lore) {
@@ -96,7 +99,9 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
         return ChatColor.translateAlternateColorCodes('&', getConfig().getString("donations.ranks." + rank + ".prefix", ""));
     }
     private void refreshRankDisplay(Player player) {
-        player.setPlayerListName(rankPrefix(player) + player.getName());
+        String prefix = rankPrefix(player);
+        rankPrefixCache.put(player.getUniqueId(), prefix);
+        player.setPlayerListName(prefix + player.getName());
     }
     private void showDonationInfo(CommandSender sender) {
         sender.sendMessage(ChatColor.LIGHT_PURPLE + "KAFEN NETWORK — привилегии");
@@ -114,13 +119,12 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
         sendLobby(player);
     }
     @EventHandler public void onChat(AsyncPlayerChatEvent event) {
-        String prefix = rankPrefix(event.getPlayer());
+        String prefix = rankPrefixCache.getOrDefault(event.getPlayer().getUniqueId(), "");
         if (!prefix.isEmpty()) event.setFormat(prefix + ChatColor.RESET + "%1$s: %2$s");
     }
     @EventHandler public void onQuit(PlayerQuitEvent event) {
-        String arena = playerArena.remove(event.getPlayer().getUniqueId());
-        playerTeam.remove(event.getPlayer().getUniqueId());
-        if (arena != null) eliminate(event.getPlayer(), "Игрок вышел с сервера.");
+        rankPrefixCache.remove(event.getPlayer().getUniqueId());
+        if (playerArena.containsKey(event.getPlayer().getUniqueId())) eliminate(event.getPlayer(), "вышел с сервера.");
     }
     @EventHandler public void onDrop(PlayerDropItemEvent event) {
         if (!playerArena.containsKey(event.getPlayer().getUniqueId())) event.setCancelled(true);
@@ -149,6 +153,31 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
         player.closeInventory(); joinArena(player, available.get(0));
     }
 
+    private void showLeaderboard(Player viewer, String metric) {
+        String field = switch (metric.toLowerCase(Locale.ROOT)) {
+            case "wins" -> "wins";
+            case "games" -> "games";
+            default -> "kills";
+        };
+        ConfigurationSection section = getConfig().getConfigurationSection("stats.players");
+        viewer.sendMessage(ChatColor.LIGHT_PURPLE + "KAFEN — ТОП " + field.toUpperCase(Locale.ROOT));
+        if (section == null || section.getKeys(false).isEmpty()) {
+            viewer.sendMessage(ChatColor.GRAY + "Статистика пока не накоплена.");
+            return;
+        }
+        List<Map.Entry<String, Integer>> rows = new ArrayList<>();
+        for (String uuid : section.getKeys(false))
+            rows.add(Map.entry(uuid, section.getInt(uuid + "." + field)));
+        rows.sort((a, b) -> Integer.compare(b.getValue(), a.getValue()));
+        int place = 1;
+        for (Map.Entry<String, Integer> row : rows) {
+            if (place > 10) break;
+            OfflinePlayer player = Bukkit.getOfflinePlayer(UUID.fromString(row.getKey()));
+            String name = player.getName() == null ? "Неизвестный игрок" : player.getName();
+            viewer.sendMessage(ChatColor.GRAY + "#" + place++ + " " + ChatColor.WHITE + name + ChatColor.DARK_GRAY + " — " + ChatColor.LIGHT_PURPLE + row.getValue());
+        }
+    }
+
     private boolean admin(CommandSender sender) {
         if (sender.hasPermission("kafen.admin")) return true;
         sender.sendMessage(ChatColor.RED + "Недостаточно прав."); return false;
@@ -165,6 +194,7 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
             sender.sendMessage("/kafen arena setchest <имя> (смотри на сундук)");
             sender.sendMessage("/kafen start <имя> (тестовый старт, минимум 2 игрока)");
             sender.sendMessage("/kafen donate — список привилегий");
+            sender.sendMessage("/kafen top [kills|wins|games] — таблица лидеров");
             sender.sendMessage("/kafen rank [set <ник> <vip|premium|elite|none>]");
             return true;
         }
@@ -195,6 +225,7 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
                     p.sendMessage("Ранг " + rank.toUpperCase(Locale.ROOT) + " выдан игроку " + targetName + ".");
                 } else p.sendMessage("/kafen rank | /kafen rank set <ник> <vip|premium|elite|none>");
             }
+            case "top" -> showLeaderboard(p, args.length > 1 ? args[1] : "kills");
             case "lobby" -> sendLobby(p);
             case "setlobby" -> { if (admin(p)) { saveLocation("lobby", p.getLocation()); p.sendMessage("Лобби сохранено."); } }
             case "join" -> { if (args.length >= 2) joinArena(p, args[1]); else p.sendMessage("/kafen join <арена>"); }
@@ -317,11 +348,16 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
     }
 
     @EventHandler public void onDeath(org.bukkit.event.entity.PlayerDeathEvent e) {
-        Player p=e.getEntity(); String id=playerArena.get(p.getUniqueId()); if (id==null) return;
+        Player p=e.getEntity();
+        if (p.getKiller() != null && !p.getKiller().getUniqueId().equals(p.getUniqueId())) {
+            String killsKey = "stats.players." + p.getKiller().getUniqueId() + ".kills";
+            getConfig().set(killsKey, getConfig().getInt(killsKey) + 1); saveConfig();
+        }
+        String id=playerArena.get(p.getUniqueId()); if (id==null) return;
         Match m=matches.get(id); if (m==null || !m.running) return;
         if (m.mode.equals("bedwars") && m.beds.getOrDefault(playerTeam.get(p.getUniqueId()),false)) {
-            Bukkit.getScheduler().runTaskLater(this,()->{ if(p.isOnline() && playerArena.containsKey(p.getUniqueId())) { p.spigot().respawn(); p.teleport(readLocation("arenas."+id+".spawns."+playerTeam.get(p.getUniqueId()))); } },1L);
-        } else eliminate(p,"Выбывает из игры.");
+            p.sendMessage(ChatColor.GREEN + "Твоя кровать цела — ты возродишься.");
+        } else eliminate(p,"выбывает из игры.");
     }
 
     @EventHandler public void onRespawn(PlayerRespawnEvent e) {
@@ -339,6 +375,11 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
         if (m.running && m.players.size()<=1) finish(m,m.players.isEmpty()?null:Bukkit.getPlayer(m.players.iterator().next()),"Игра завершена.");
     }
     private void finish(Match m,Player winner,String message) {
+        if (winner != null) {
+            String key = "stats.players." + winner.getUniqueId() + ".wins";
+            getConfig().set(key, getConfig().getInt(key) + 1);
+            saveConfig();
+        }
         broadcast(m,message+(winner==null?"":" Победитель: "+winner.getName()));
         for(UUID u:new ArrayList<>(m.players)){ Player p=Bukkit.getPlayer(u); playerArena.remove(u);playerTeam.remove(u);if(p!=null)sendLobby(p);}
         m.players.clear();m.running=false;m.beds.clear();m.team.clear();matches.remove(m.id);

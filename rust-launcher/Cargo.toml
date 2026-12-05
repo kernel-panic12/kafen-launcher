@@ -1,0 +1,19 @@
+[package]
+name = "kafen-launcher"
+version = "0.8.0"
+edition = "2021"
+description = "KAFEN Launcher — Rust desktop preview for Minecraft Java Edition"
+license = "MIT"
+
+[[bin]]
+name = "kafen-launcher"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+directories = "6"
+eframe = { version = "0.31", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha1 = "0.10"

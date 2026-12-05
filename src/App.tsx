@@ -34,6 +34,7 @@ export default function App() {
   const [loginMessage, setLoginMessage] = useState("");
   const [loginBusy, setLoginBusy] = useState(false);
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus>({ event: "idle" });
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
   const desktop = Boolean(window.kafen);
 
   async function refreshInstalled() {
@@ -42,6 +43,10 @@ export default function App() {
 
   useEffect(() => {
     if (!window.kafen) return;
+    void window.kafen.getSettings().then(settings => {
+      setUsername(settings.username); setJavaPath(settings.javaPath); setMemoryMb(settings.memoryMb);
+      setClientId(settings.clientId); setLoaderType(settings.loaderType); setSettingsLoaded(true);
+    }).catch(e => { setSettingsLoaded(true); setError("Не удалось загрузить настройки: " + String(e)); });
     void window.kafen.getProfiles().then(setProfiles).catch(e => setError(String(e)));
     void refreshInstalled();
     void window.kafen.getMods(profileId).then(setMods).catch(e => setError(String(e)));
@@ -52,6 +57,12 @@ export default function App() {
       .catch(() => setLoginMessage("Сохранённую сессию не удалось восстановить. Войди снова."));
     return () => { stopProgress(); stopUpdates(); };
   }, [profileId]);
+
+  useEffect(() => {
+    if (!window.kafen || !settingsLoaded) return;
+    void window.kafen.saveSettings({ username, javaPath, memoryMb, clientId, loaderType })
+      .catch(e => setError("Не удалось сохранить настройки: " + String(e)));
+  }, [username, javaPath, memoryMb, clientId, loaderType, settingsLoaded]);
 
   useEffect(() => {
     const sectionIds = ["home", "versions", "profiles", "mods", "account", "settings"];

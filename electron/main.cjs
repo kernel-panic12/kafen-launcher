@@ -269,7 +269,7 @@ async function launchVersion({versionId,username,javaPath,profileId="default",me
  const sep=path.delimiter,classpath=[...cp,jar].join(sep),vars={auth_player_name:name,version_name:versionId,game_directory:game,assets_root:assets,assets_index_name:meta.assets||meta.assetIndex?.id||"legacy",auth_uuid:uuid,auth_access_token:accessToken,auth_session:"token:"+accessToken,user_properties:userProperties,auth_properties:"{}",game_assets:assets,clientid:"",auth_xuid:authenticated?.xuid||"",user_type:userType,version_type:meta.type||"release",natives_directory:natives,launcher_name:"KAFEN",launcher_version:"0.7.0",classpath,classpath_separator:sep};
  const memory=Number(memoryMb);if(!Number.isInteger(memory)||memory<512||memory>16384)throw new Error("Выделение памяти должно быть от 512 до 16384 МБ."); const features={is_demo_user:false,has_custom_resolution:false},args=["-Xms512M","-Xmx"+memory+"M"];
  if(elyAuthenticated){
-  const versionMatch=String(versionId).match(/^(?:1\\.)?(\\d+)(?:\\.(\\d+))?/);
+  const versionMatch=String(versionId).match(/^(?:1\.)?(\d+)(?:\.(\d+))?/);
   const oldVersion=versionMatch&&(Number(versionMatch[1])<7||(Number(versionMatch[1])===7&&Number(versionMatch[2]||0)<2));
   if(oldVersion)throw new Error("Ely.by и скины через authlib-injector поддерживаются в KAFEN для Minecraft 1.7.2 и новее.");
   const injector=path.join(app.getPath("userData"),"runtime","authlib-injector-1.2.8.jar");

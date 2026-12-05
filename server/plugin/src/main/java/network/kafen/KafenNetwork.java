@@ -26,6 +26,7 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
     private final Random random = new Random();
     private final Map<UUID, String> rankPrefixCache = new ConcurrentHashMap<>();
     private final Map<String, BukkitTask> generatorTasks = new HashMap<>();
+    private final Map<String, ArenaSnapshot> arenaSnapshots = new HashMap<>();
     private static final String SHOP_TITLE = ChatColor.DARK_PURPLE + "KAFEN BedWars — магазин";
     private static final String UPGRADE_TITLE = ChatColor.DARK_PURPLE + "KAFEN BedWars — улучшения";
 
@@ -205,6 +206,7 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
             sender.sendMessage("/kafen arena setbed <имя> <команда>");
             sender.sendMessage("/kafen arena setchest <имя> (смотри на сундук)");
             sender.sendMessage("/kafen arena setspectator <имя> — точка зрителей");
+            sender.sendMessage("/kafen arena pos1|pos2 <имя> — границы для сброса карты");
             sender.sendMessage("/kafen start <имя> (тестовый старт, минимум 2 игрока)");
             sender.sendMessage("/kafen donate — список привилегий");
             sender.sendMessage("/kafen top [kills|wins|games] — таблица лидеров");
@@ -278,6 +280,10 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
             if (target == null || !target.getType().name().endsWith("_BED")) { p.sendMessage("Посмотри на кровать с расстояния до 6 блоков."); return; }
             saveBlock(base + ".beds." + a[3].toLowerCase(Locale.ROOT), target.getLocation());
             p.sendMessage("Кровать команды " + a[3] + " сохранена."); return;
+        }
+        if (action.equals("pos1") || action.equals("pos2")) {
+            saveLocation(base + "." + action, p.getLocation());
+            p.sendMessage("Граница арены " + action + " сохранена."); return;
         }
         if (action.equals("setgenerator")) {
             if (a.length < 4) { p.sendMessage("/kafen arena setgenerator <имя> <команда>"); return; }
@@ -378,10 +384,54 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
             refillChests(id);
         }
         m.running=true;
+        ArenaSnapshot snapshot = captureArena(id);
+        if (snapshot != null) arenaSnapshots.put(id, snapshot);
         if (mode.equals("bedwars")) startGenerators(m);
         broadcast(m, mode.equals("bedwars") ? "BedWars начался! Генераторы активированы." : "SkyWars начался!");
     }
 
+
+
+    private ArenaSnapshot captureArena(String id) {
+        Location one = readLocation("arenas." + id + ".pos1");
+        Location two = readLocation("arenas." + id + ".pos2");
+        if (one == null || two == null || one.getWorld() == null || !one.getWorld().equals(two.getWorld())) {
+            getLogger().warning("Arena " + id + " has no valid pos1/pos2; automatic map reset is disabled.");
+            return null;
+        }
+        int minX=Math.min(one.getBlockX(),two.getBlockX()), maxX=Math.max(one.getBlockX(),two.getBlockX());
+        int minY=Math.min(one.getBlockY(),two.getBlockY()), maxY=Math.max(one.getBlockY(),two.getBlockY());
+        int minZ=Math.min(one.getBlockZ(),two.getBlockZ()), maxZ=Math.max(one.getBlockZ(),two.getBlockZ());
+        long volume=(long)(maxX-minX+1)*(maxY-minY+1)*(maxZ-minZ+1);
+        if (volume > 50000) {
+            getLogger().warning("Arena " + id + " region is too large (" + volume + " blocks; limit 50000).");
+            return null;
+        }
+        List<BlockState> states = new ArrayList<>((int)volume);
+        World world=one.getWorld();
+        for(int x=minX;x<=maxX;x++) for(int y=minY;y<=maxY;y++) for(int z=minZ;z<=maxZ;z++)
+            states.add(world.getBlockAt(x,y,z).getState());
+        return new ArenaSnapshot(states, world, minX,minY,minZ,maxX,maxY,maxZ);
+    }
+
+    private final class ArenaSnapshot {
+        private final List<BlockState> states;
+        private final World world;
+        private final int minX,minY,minZ,maxX,maxY,maxZ;
+        ArenaSnapshot(List<BlockState> states,World world,int minX,int minY,int minZ,int maxX,int maxY,int maxZ) {
+            this.states=states;this.world=world;this.minX=minX;this.minY=minY;this.minZ=minZ;this.maxX=maxX;this.maxY=maxY;this.maxZ=maxZ;
+        }
+        void restore() {
+            for (BlockState state : states) state.update(true, false);
+            for (org.bukkit.entity.Entity entity : world.getEntities()) {
+                Location l=entity.getLocation();
+                if (entity instanceof org.bukkit.entity.Item && l.getBlockX()>=minX && l.getBlockX()<=maxX
+                    && l.getBlockY()>=minY && l.getBlockY()<=maxY
+                    && l.getBlockZ()>=minZ && l.getBlockZ()<=maxZ) entity.remove();
+            }
+            getLogger().info("Arena region restored.");
+        }
+    }
 
     private void startGenerators(Match match) {
         String path = "arenas." + match.id + ".generators";
@@ -556,6 +606,8 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
             saveConfig();
         }
         broadcast(m,message+(winner==null?"":" Победитель: "+winner.getName()));
+        ArenaSnapshot snapshot = arenaSnapshots.remove(m.id);
+        if (snapshot != null) Bukkit.getScheduler().runTaskLater(this, snapshot::restore, 40L);
         for(UUID u:new ArrayList<>(m.players)){ Player p=Bukkit.getPlayer(u); playerArena.remove(u);playerTeam.remove(u);if(p!=null)sendLobby(p);}
         for (UUID u : new ArrayList<>(m.spectators)) {
             Player spectator = Bukkit.getPlayer(u);

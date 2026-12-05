@@ -21,6 +21,7 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
     private final Map<String, Match> matches = new HashMap<>();
     private final Map<UUID, String> playerArena = new HashMap<>();
     private final Map<UUID, String> playerTeam = new HashMap<>();
+    private final Map<UUID, String> spectatorArena = new HashMap<>();
     private static final String MENU_TITLE = ChatColor.DARK_PURPLE + "KAFEN NETWORK";
     private final Random random = new Random();
     private final Map<UUID, String> rankPrefixCache = new ConcurrentHashMap<>();
@@ -84,6 +85,8 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
     }
 
     private void sendLobby(Player player) {
+        String watching = spectatorArena.remove(player.getUniqueId());
+        if (watching != null && matches.containsKey(watching)) matches.get(watching).spectators.remove(player.getUniqueId());
         Location lobby = readLocation("lobby");
         if (lobby != null) player.teleport(lobby);
         giveLobbyItems(player);
@@ -125,12 +128,14 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
     @EventHandler public void onQuit(PlayerQuitEvent event) {
         rankPrefixCache.remove(event.getPlayer().getUniqueId());
         if (playerArena.containsKey(event.getPlayer().getUniqueId())) eliminate(event.getPlayer(), "вышел с сервера.");
+        String watching = spectatorArena.remove(event.getPlayer().getUniqueId());
+        if (watching != null && matches.containsKey(watching)) matches.get(watching).spectators.remove(event.getPlayer().getUniqueId());
     }
     @EventHandler public void onDrop(PlayerDropItemEvent event) {
-        if (!playerArena.containsKey(event.getPlayer().getUniqueId())) event.setCancelled(true);
+        if (!playerArena.containsKey(event.getPlayer().getUniqueId()) || spectatorArena.containsKey(event.getPlayer().getUniqueId())) event.setCancelled(true);
     }
     @EventHandler public void onLobbyDamage(org.bukkit.event.entity.EntityDamageEvent event) {
-        if (event.getEntity() instanceof Player p && !playerArena.containsKey(p.getUniqueId())) event.setCancelled(true);
+        if (event.getEntity() instanceof Player p && (!playerArena.containsKey(p.getUniqueId()) || spectatorArena.containsKey(p.getUniqueId()))) event.setCancelled(true);
     }
     @EventHandler public void onInteract(PlayerInteractEvent event) {
         if (event.getItem() == null || !event.getItem().hasItemMeta()) return;
@@ -195,6 +200,7 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
             sender.sendMessage("/kafen start <имя> (тестовый старт, минимум 2 игрока)");
             sender.sendMessage("/kafen donate — список привилегий");
             sender.sendMessage("/kafen top [kills|wins|games] — таблица лидеров");
+            sender.sendMessage("/kafen spectate <арена> — стать зрителем матча");
             sender.sendMessage("/kafen rank [set <ник> <vip|premium|elite|none>]");
             return true;
         }
@@ -226,10 +232,11 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
                 } else p.sendMessage("/kafen rank | /kafen rank set <ник> <vip|premium|elite|none>");
             }
             case "top" -> showLeaderboard(p, args.length > 1 ? args[1] : "kills");
+            case "spectate" -> { if (args.length >= 2) spectate(p, args[1]); else p.sendMessage("/kafen spectate <арена>"); }
             case "lobby" -> sendLobby(p);
             case "setlobby" -> { if (admin(p)) { saveLocation("lobby", p.getLocation()); p.sendMessage("Лобби сохранено."); } }
             case "join" -> { if (args.length >= 2) joinArena(p, args[1]); else p.sendMessage("/kafen join <арена>"); }
-            case "start" -> { if (admin(p) && args.length >= 2) startMatch(args[1]); }
+            case "start" -> { if (admin(p) && args.length >= 2) beginCountdown(args[1]); }
             case "arena" -> configureArena(p, args);
             default -> p.sendMessage("/kafen help");
         }
@@ -285,18 +292,44 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
     private void joinArena(Player p, String id) {
         String path = "arenas." + id;
         if (!getConfig().contains(path + ".mode") || !getConfig().getBoolean(path + ".enabled", true)) { p.sendMessage(ChatColor.RED + "Арена недоступна."); return; }
-        if (playerArena.containsKey(p.getUniqueId())) { p.sendMessage("Ты уже находишься в игре."); return; }
+        if (playerArena.containsKey(p.getUniqueId()) || spectatorArena.containsKey(p.getUniqueId())) { p.sendMessage("Сначала выйди из текущего режима через /kafen lobby."); return; }
         Match match = matches.computeIfAbsent(id, k -> new Match(id, getConfig().getString(path + ".mode")));
         if (match.running) { p.sendMessage("Игра уже началась."); return; }
         match.players.add(p.getUniqueId()); playerArena.put(p.getUniqueId(), id);
         p.getInventory().clear(); p.setGameMode(GameMode.ADVENTURE);
         p.sendMessage(ChatColor.LIGHT_PURPLE + "KAFEN » " + ChatColor.GRAY + "Ты в очереди на " + id + ". Игроков: " + match.players.size());
-        if (match.players.size() >= getConfig().getInt("settings.min-players", 2)) startMatch(id);
+        if (match.players.size() >= getConfig().getInt("settings.min-players", 2)) beginCountdown(id);
+    }
+
+    private void beginCountdown(String id) {
+        Match m = matches.get(id);
+        if (m == null || m.running || m.countdownTask != null) return;
+        int minimum = getConfig().getInt("settings.min-players", 2);
+        if (m.players.size() < minimum) return;
+        final int[] remaining = {Math.max(3, getConfig().getInt("settings.countdown-seconds", 15))};
+        broadcast(m, "Матч начнётся через " + remaining[0] + " сек.");
+        m.countdownTask = Bukkit.getScheduler().runTaskTimer(this, () -> {
+            if (m.players.size() < minimum) {
+                m.countdownTask.cancel();
+                m.countdownTask = null;
+                broadcast(m, "Недостаточно игроков. Обратный отсчёт отменён.");
+                return;
+            }
+            remaining[0]--;
+            if (remaining[0] <= 0) {
+                m.countdownTask.cancel();
+                m.countdownTask = null;
+                startMatch(id);
+            } else if (remaining[0] <= 5 || remaining[0] % 5 == 0) {
+                broadcast(m, "Старт через " + remaining[0] + " сек.");
+            }
+        }, 20L, 20L);
     }
 
     private void startMatch(String id) {
         Match m = matches.get(id);
         if (m == null || m.running) return;
+        if (m.countdownTask != null) { m.countdownTask.cancel(); m.countdownTask = null; }
         String base = "arenas." + id, mode = m.mode;
         ConfigurationSectionView config = new ConfigurationSectionView(this, base);
         List<String> spawns = config.keys("spawns");
@@ -367,6 +400,36 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
             e.setRespawnLocation(readLocation("arenas."+id+".spawns."+playerTeam.get(e.getPlayer().getUniqueId())));
     }
 
+    private void spectate(Player player, String id) {
+        Match match = matches.get(id);
+        if (match == null || !match.running) {
+            player.sendMessage(ChatColor.RED + "Матч не найден или ещё не начался.");
+            return;
+        }
+        if (playerArena.containsKey(player.getUniqueId())) {
+            player.sendMessage(ChatColor.RED + "Сначала заверши участие в текущем матче.");
+            return;
+        }
+        if (spectatorArena.containsKey(player.getUniqueId())) sendLobby(player);
+        Location target = readLocation("arenas." + id + ".spectator");
+        if (target == null) {
+            ConfigurationSection spawns = getConfig().getConfigurationSection("arenas." + id + ".spawns");
+            if (spawns != null && !spawns.getKeys(false).isEmpty()) {
+                target = readLocation("arenas." + id + ".spawns." + spawns.getKeys(false).iterator().next());
+            }
+        }
+        if (target == null) {
+            player.sendMessage(ChatColor.RED + "У арены не настроена точка для зрителей.");
+            return;
+        }
+        match.spectators.add(player.getUniqueId());
+        spectatorArena.put(player.getUniqueId(), id);
+        player.getInventory().clear();
+        player.setGameMode(GameMode.SPECTATOR);
+        player.teleport(target);
+        player.sendMessage(ChatColor.LIGHT_PURPLE + "KAFEN » " + ChatColor.GRAY + "Ты наблюдаешь за матчем " + id + ". /kafen lobby — выйти.");
+    }
+
     private void eliminate(Player p,String reason) {
         String id=playerArena.remove(p.getUniqueId()); playerTeam.remove(p.getUniqueId());
         if (id==null) return; Match m=matches.get(id); if(m==null)return;
@@ -382,11 +445,18 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
         }
         broadcast(m,message+(winner==null?"":" Победитель: "+winner.getName()));
         for(UUID u:new ArrayList<>(m.players)){ Player p=Bukkit.getPlayer(u); playerArena.remove(u);playerTeam.remove(u);if(p!=null)sendLobby(p);}
+        for (UUID u : new ArrayList<>(m.spectators)) {
+            Player spectator = Bukkit.getPlayer(u);
+            spectatorArena.remove(u);
+            if (spectator != null) sendLobby(spectator);
+        }
+        m.spectators.clear();
+        if (m.countdownTask != null) { m.countdownTask.cancel(); m.countdownTask = null; }
         m.players.clear();m.running=false;m.beds.clear();m.team.clear();matches.remove(m.id);
     }
     private void broadcast(Match m,String msg){ for(UUID u:m.players){Player p=Bukkit.getPlayer(u);if(p!=null)p.sendMessage(ChatColor.LIGHT_PURPLE+"KAFEN » "+ChatColor.GRAY+msg);} }
     private static final class Match {
-        final String id,mode; final Set<UUID> players=new LinkedHashSet<>(); final Map<String,Boolean>beds=new HashMap<>(); final Map<UUID,String>team=new HashMap<>(); boolean running;
+        final String id,mode; final Set<UUID> players=new LinkedHashSet<>(); final Set<UUID> spectators=new LinkedHashSet<>(); final Map<String,Boolean>beds=new HashMap<>(); final Map<UUID,String>team=new HashMap<>(); BukkitTask countdownTask; boolean running;
         Match(String id,String mode){this.id=id;this.mode=mode;}
     }
     private static final class ConfigurationSectionView {

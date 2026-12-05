@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data:; style-src 'self' 'unsafe-inline'; img-src 'self' data:;">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kafen Launcher • 10% • Запуск</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden}
+body{font-family:"Segoe UI",Arial,sans-serif;background:#24242a;color:#f5f2fb;display:flex;align-items:center;justify-content:center}
+.panel{width:100%;height:100%;padding:22px 28px;display:grid;grid-template-columns:84px 1fr;grid-template-rows:1fr 13px;gap:14px 20px;align-items:center}
+.logo{width:76px;height:76px;object-fit:contain;filter:drop-shadow(0 3px 7px #0008)}
+.content{min-width:0}
+.brand{font-size:17px;font-weight:650;letter-spacing:.01em;margin-bottom:8px}
+.status{font-size:13px;color:#d4cedf;margin-bottom:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.track{height:12px;background:#3a3941;border:1px solid #494751;border-radius:2px;overflow:hidden;box-shadow:inset 0 1px 3px #0008}
+.fill{height:100%;width:10%;background:linear-gradient(90deg,#8546ce,#bd7bfa);box-shadow:0 0 14px #a35ee8aa;transition:width .25s ease}
+.percent{grid-column:2;text-align:right;font-size:10px;color:#aaa2b5;margin-top:-8px}
+</style>
+</head>
+<body>
+<div class="panel">
+<img class="logo" src="../build/icon.png" alt="Kafen">
+<div class="content">
+<div class="brand">Kafen Launcher</div>
+<div class="status" id="status">Запуск приложения…</div>
+<div class="track"><div class="fill" id="fill"></div></div>
+</div>
+<div class="percent" id="percent">10%</div>
+</div>
+<script>
+const params=new URLSearchParams(location.search);
+function update(value,message){
+ const p=Math.max(0,Math.min(100,Number(value)||0));
+ document.getElementById("fill").style.width=p+"%";
+ document.getElementById("percent").textContent=p+"%";
+ document.getElementById("status").textContent=String(message||"Загрузка…");
+ document.title="Kafen Launcher • "+p+"% • "+String(message||"Загрузка");
+}
+window.kafenSplashUpdate=update;
+update(10,"Запуск приложения…");
+</script>
+</body>
+</html>

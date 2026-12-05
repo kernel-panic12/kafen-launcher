@@ -67,7 +67,247 @@ export default function App() {
       if (microsoft) setAuthMode("microsoft");
       else if (ely) setAuthMode("ely");
     });
-    return (
+    return () => { stopProgress(); stopUpdates(); };
+  }, [profileId]);
+
+  useEffect(() => {
+    if (!window.kafen || !settingsLoaded) return;
+    void window.kafen.saveSettings({ username, javaPath, memoryMb, clientId, loaderType })
+      .catch(e => setError("Не удалось сохранить настройки: " + String(e)));
+  }, [username, javaPath, memoryMb, clientId, loaderType, settingsLoaded]);
+
+  useEffect(() => {
+    const sectionIds = ["home", "versions", "profiles", "mods", "account", "settings"];
+    const updateActiveSection = () => {
+      const current = sectionIds
+        .map(id => document.getElementById(id))
+        .filter((element): element is HTMLElement => Boolean(element))
+        .filter(element => element.getBoundingClientRect().top <= 190)
+        .sort((a, b) => b.getBoundingClientRect().top - a.getBoundingClientRect().top)[0];
+      if (current) setActiveSection(current.id);
+    };
+    window.addEventListener("scroll", updateActiveSection, { passive: true });
+    window.addEventListener("hashchange", updateActiveSection);
+    updateActiveSection();
+    return () => {
+      window.removeEventListener("scroll", updateActiveSection);
+      window.removeEventListener("hashchange", updateActiveSection);
+    };
+  }, []);
+
+  async function install(version: MinecraftVersion) {
+    if (!window.kafen) {
+      setError("Установка работает в приложении KAFEN для Windows/Linux. Браузерная версия — только просмотр каталога.");
+      return;
+    }
+    setSelected(version);
+    setBusy(true);
+    setError("");
+    setNotice("Подготавливаем установку " + version.id + "…");
+    try {
+      await window.kafen.installVersion({ versionId: version.id, profileId });
+      await refreshInstalled();
+      setNotice("Minecraft " + version.id + " установлен. Проверь Java и нажми «Играть».");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+
+
+  async function installSelectedLoader() {
+    if (!window.kafen || !selected) return;
+    setLoaderBusy(true); setBusy(true); setError("");
+    setNotice("Подготавливаем " + loaderType.toUpperCase() + " для Minecraft " + selected.id + "…");
+    try {
+      const result = await window.kafen.installLoader({ profileId, minecraftVersion: selected.id, loader: loaderType, javaPath });
+      await refreshInstalled();
+      setSelected({ ...selected, id: result.versionId });
+      setNotice(result.loader.toUpperCase() + " " + result.loaderVersion + " установлен. Теперь можно запускать эту сборку.");
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    finally { setLoaderBusy(false); setBusy(false); }
+  }
+
+  async function refreshMods() {
+    if (window.kafen) setMods(await window.kafen.getMods(profileId));
+  }
+
+  async function importMods() {
+    if (!window.kafen) return;
+    setModsBusy(true); setError("");
+    try {
+      const result = await window.kafen.importMods(profileId);
+      setMods(result.mods);
+      setNotice(result.added ? "Добавлено модов: " + result.added : "Новые моды не выбраны.");
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    finally { setModsBusy(false); }
+  }
+
+  async function toggleMod(mod: ModFile) {
+    if (!window.kafen) return;
+    setModsBusy(true); setError("");
+    try { setMods(await window.kafen.toggleMod({ profileId, name: mod.name, enabled: !mod.enabled })); }
+    catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    finally { setModsBusy(false); }
+  }
+
+  async function removeMod(mod: ModFile) {
+    if (!window.kafen || !window.confirm("Удалить мод " + mod.name + " из профиля?")) return;
+    setModsBusy(true); setError("");
+    try { setMods(await window.kafen.removeMod({ profileId, name: mod.name })); setNotice("Мод удалён."); }
+    catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    finally { setModsBusy(false); }
+  }
+
+  async function addProfile() {
+    if (!window.kafen) return;
+    setProfileBusy(true); setError("");
+    try {
+      const profile = await window.kafen.createProfile(newProfileName);
+      setProfiles(current => [...current, profile]);
+      setNewProfileName(""); setProfileId(profile.id); setSelected(null);
+      setNotice("Профиль «" + profile.name + "» создан. Установи для него нужную версию Minecraft.");
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    finally { setProfileBusy(false); }
+  }
+
+  async function removeProfile() {
+    if (!window.kafen || profileId === "default") return;
+    const profile = profiles.find(p => p.id === profileId);
+    if (!profile || !window.confirm("Удалить профиль «" + profile.name + "» вместе со всеми его игровыми файлами?")) return;
+    setProfileBusy(true); setError("");
+    try {
+      const next = await window.kafen.deleteProfile(profileId);
+      setProfiles(next); setProfileId("default"); setSelected(null);
+      setNotice("Профиль удалён.");
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    finally { setProfileBusy(false); }
+  }
+
+  async function loginMicrosoft() {
+    if (!window.kafen) return;
+    setLoginBusy(true);
+    setError("");
+    setLoginCode("");
+    setLoginMessage("Запрашиваем код у Microsoft…");
+    let cancelled = false;
+    try {
+      const info = await window.kafen.startMicrosoftLogin(clientId);
+      setLoginCode(info.userCode);
+      setLoginMessage(info.message || "Подтверди вход в открывшемся окне.");
+      const poll = async () => {
+        if (cancelled) return;
+        try {
+          const result = await window.kafen!.pollMicrosoftLogin();
+          if (result.status === "pending") {
+            if (result.interval) {
+              window.setTimeout(poll, result.interval * 1000);
+            } else {
+              window.setTimeout(poll, info.interval * 1000);
+            }
+            return;
+          }
+          if (result.status === "complete" && result.account) {
+            setAccount(result.account);
+            setAuthMode("microsoft");
+            setLoginCode("");
+            setLoginMessage("Аккаунт Minecraft подтверждён: " + result.account.name);
+            setLoginBusy(false);
+            return;
+          }
+          setLoginMessage(result.message || "Вход не завершён. Попробуй ещё раз.");
+          setLoginBusy(false);
+        } catch (e) {
+          setError(e instanceof Error ? e.message : String(e));
+          setLoginBusy(false);
+        }
+      };
+      window.setTimeout(poll, info.interval * 1000);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setLoginBusy(false);
+    }
+    return () => { cancelled = true; };
+  }
+
+  async function logoutMicrosoft() {
+    if (!window.kafen) return;
+    await window.kafen.logoutMicrosoft();
+    setAccount(null);
+    if (authMode === "microsoft") setAuthMode("offline");
+    setLoginCode("");
+    setLoginMessage("Вы вышли из Microsoft-аккаунта.");
+  }
+
+  async function loginEly() {
+    if (!window.kafen) return;
+    setLoginBusy(true); setError(""); setLoginMessage("Проверяем аккаунт Ely.by…");
+    try {
+      const result = await window.kafen.loginEly({
+        username: elyUsername,
+        password: elyPassword,
+        twoFactorCode: elyTwoFactor,
+      });
+      setElyAccount(result);
+      setAuthMode("ely");
+      setElyPassword(""); setElyTwoFactor(""); setElyTwoFactorRequired(false);
+      setLoginMessage("Вход выполнен: " + result.name);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      if (message.includes("ELY_TWO_FACTOR_REQUIRED")) {
+        setElyTwoFactorRequired(true);
+        setLoginMessage("Для этого аккаунта включена двухфакторная защита. Введи текущий 6-значный код.");
+      } else setError(message);
+    } finally { setLoginBusy(false); }
+  }
+
+  async function logoutEly() {
+    if (!window.kafen) return;
+    await window.kafen.logoutEly();
+    setElyAccount(null);
+    if (authMode === "ely") setAuthMode("offline");
+    setLoginMessage("Вы вышли из Ely.by.");
+  }
+
+  async function launch() {
+    if (!window.kafen || !selected) return;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await window.kafen.launchVersion({ versionId: selected.id, username, javaPath, profileId, memoryMb, authMode });
+      setNotice("Запуск Minecraft " + result.versionId + " выполнен для " + result.username + ".");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function installJava() {
+    if (!window.kafen || !selected) return;
+    setJavaBusy(true); setError(""); setNotice("Подбираем Java для Minecraft " + selected.id + "…");
+    try {
+      const result = await window.kafen.installJava(selected.id);
+      setJavaPath(result.path);
+      setNotice("Java " + result.major + " готова. Путь добавлен автоматически: " + result.path);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally { setJavaBusy(false); }
+  }
+
+  async function checkJava() {
+    if (!window.kafen) return;
+    const result = await window.kafen.checkJava(javaPath);
+    if (result.ok) setNotice("Java найдена: " + (result.version || "версия определена"));
+    else setError("Java не найдена. Установи Java Runtime подходящей версии или укажи путь к java/javaw: " + result.error);
+  }
+
+  const isInstalled = selected ? installed.includes(selected.id) : false;
+  const activeAccount = authMode === "microsoft" ? account : authMode === "ely" ? elyAccount : null;
+
+  return (
     <main className="legacy-app">
       <header className="legacy-titlebar app-titlebar">
         <a className="brand" href="#home"><span className="brand-mark"><img src="/kafen-icon.svg" alt="" /></span><span><b>Kafen</b><small>LAUNCHER</small></span></a>

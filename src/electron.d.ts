@@ -18,7 +18,7 @@ declare global {
    removeMod(args:{profileId:string;name:string}):Promise<{name:string;enabled:boolean;size:number}[]>;
    installVersion(args:{versionId:string;profileId:string}):Promise<{versionId:string;gameDir:string}>;
    installLoader(args:{profileId:string;minecraftVersion:string;loader:"fabric"|"forge"|"quilt";javaPath?:string}):Promise<{versionId:string;loader:string;loaderVersion:string;minecraftVersion:string}>;
-   launchVersion(args:{versionId:string;username:string;javaPath?:string;profileId:string;memoryMb?:number}):Promise<{started:boolean;versionId:string;username:string}>;
+   launchVersion(args:{versionId:string;username:string;javaPath?:string;profileId:string;memoryMb?:number;authMode?:"offline"|"ely"|"microsoft"}):Promise<{started:boolean;versionId:string;username:string}>;
    getInstalledVersions(profileId:string):Promise<string[]>;
    checkJava(path?:string):Promise<{ok:boolean;version?:string;error?:string}>;
    installJava(versionId:string):Promise<{path:string;major:number;installed:boolean}>;
@@ -27,6 +27,9 @@ declare global {
    pollMicrosoftLogin():Promise<{status:"none"|"pending"|"expired"|"declined"|"complete";message?:string;interval?:number;account?:{name:string;id:string}} >;
    getMicrosoftAccount():Promise<{name:string;id:string}|null>;
    logoutMicrosoft():Promise<{ok:boolean}>;
+   loginEly(args:{username:string;password:string;twoFactorCode?:string}):Promise<{name:string;id:string}>;
+   getElyAccount():Promise<{name:string;id:string}|null>;
+   logoutEly():Promise<{ok:boolean}>;
   };
  }
 }

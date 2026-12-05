@@ -310,7 +310,7 @@ export default function App() {
   return (
     <main className="app-shell">
       <header className="topbar app-titlebar">
-        <a className="brand" href="#home"><span className="brand-mark"><img src="/kafen-icon.svg" alt="" /></span><span><b>KAFEN</b><small>LAUNCHER</small></span></a>
+        <a className="brand" href="#home"><span className="brand-mark"><img src="/kafen-icon.svg" alt="" /></span><span><b>Kafen</b><small>LAUNCHER</small></span></a>
         <div className="titlebar-center"><span className="titlebar-dot" /> MINECRAFT JAVA LAUNCHER <span className="titlebar-version">0.7.0</span></div>
         <div className="titlebar-actions">
           <span className="build-tag">{desktop ? "PREVIEW" : "WEB HUB"}</span>
@@ -329,7 +329,7 @@ export default function App() {
         <a className={activeSection === "mods" ? "nav-link active" : "nav-link"} href="#mods" onClick={() => setActiveSection("mods")}>✣ <span>Моды</span></a>
         <a className={activeSection === "account" ? "nav-link active" : "nav-link"} href="#account" onClick={() => setActiveSection("account")}>◉ <span>Аккаунт</span></a>
         <a className={activeSection === "settings" ? "nav-link active" : "nav-link"} href="#settings" onClick={() => setActiveSection("settings")}>⚙ <span>Настройки</span></a>
-        <div className="sidebar-bottom"><span className="sidebar-caption">KAFEN CLIENT</span><small>{desktop ? "Desktop · Preview" : "Web · Preview"}</small></div>
+        <div className="sidebar-bottom"><span className="sidebar-caption">Kafen Client</span><small>{desktop ? "Desktop · Preview" : "Web · Preview"}</small></div>
       </nav>
       <section className="welcome" id="home">
         <p className="eyebrow">ТВОЯ ИГРА — ТВОИ ПРАВИЛА</p>
@@ -463,7 +463,7 @@ export default function App() {
           <div className="selection-note">Доступны три способа: быстрый вход без пароля, аккаунт Ely.by или официальная авторизация Microsoft.</div>
         </aside>
       </section>
-      <footer>© KAFEN Launcher · Независимый проект · Minecraft is a Mojang property.</footer>
+      <footer>© Kafen Launcher · Независимый проект · Minecraft is a Mojang property.</footer>
     </main>
   );
 }

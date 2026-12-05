@@ -1,0 +1,10 @@
+paper.jar
+eula.txt
+*.log
+logs/
+world/
+world_nether/
+world_the_end/
+plugins/
+cache/
+paper-version.txt

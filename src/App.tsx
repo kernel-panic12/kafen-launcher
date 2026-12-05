@@ -76,24 +76,6 @@ export default function App() {
       .catch(e => setError("Не удалось сохранить настройки: " + String(e)));
   }, [username, javaPath, memoryMb, clientId, loaderType, settingsLoaded]);
 
-  useEffect(() => {
-    const sectionIds = ["home", "versions", "profiles", "mods", "account", "settings"];
-    const updateActiveSection = () => {
-      const current = sectionIds
-        .map(id => document.getElementById(id))
-        .filter((element): element is HTMLElement => Boolean(element))
-        .filter(element => element.getBoundingClientRect().top <= 190)
-        .sort((a, b) => b.getBoundingClientRect().top - a.getBoundingClientRect().top)[0];
-      if (current) setActiveSection(current.id);
-    };
-    window.addEventListener("scroll", updateActiveSection, { passive: true });
-    window.addEventListener("hashchange", updateActiveSection);
-    updateActiveSection();
-    return () => {
-      window.removeEventListener("scroll", updateActiveSection);
-      window.removeEventListener("hashchange", updateActiveSection);
-    };
-  }, []);
 
   async function install(version: MinecraftVersion) {
     if (!window.kafen) {

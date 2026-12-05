@@ -153,7 +153,7 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
 
     private void configureArena(Player p, String[] a) {
         if (!admin(p)) return;
-        if (a.length < 4) { p.sendMessage("/kafen arena create <bedwars|skywars> <имя> | setspawn <имя> <team/номер> | setbed <имя> <team> | setchest <имя>"); return; }
+        if (a.length < 3) { p.sendMessage("/kafen arena create <bedwars|skywars> <имя> | setspawn <имя> <team/номер> | setbed <имя> <team> | setchest <имя>"); return; }
         String action = a[1].toLowerCase(Locale.ROOT);
         if (action.equals("create")) {
             if (a.length < 4 || !(a[2].equalsIgnoreCase("bedwars") || a[2].equalsIgnoreCase("skywars"))) { p.sendMessage("Укажи bedwars или skywars."); return; }

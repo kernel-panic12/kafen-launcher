@@ -163,7 +163,13 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
         if (getConfig().isConfigurationSection("arenas")) for (String id : getConfig().getConfigurationSection("arenas").getKeys(false))
             if (mode.equalsIgnoreCase(getConfig().getString("arenas." + id + ".mode"))) available.add(id);
         if (available.isEmpty()) { player.sendMessage(ChatColor.RED + "Пока нет настроенных арен этого режима."); return; }
-        player.closeInventory(); joinArena(player, available.get(0));
+        player.closeInventory();
+        String selected = available.stream()
+            .filter(id -> { Match m = matches.get(id); return m == null || !m.running; })
+            .min(Comparator.comparingInt(id -> { Match m = matches.get(id); return m == null ? 0 : m.players.size(); }))
+            .orElse(null);
+        if (selected == null) { player.sendMessage(ChatColor.RED + "Сейчас все арены этого режима заняты."); return; }
+        joinArena(player, selected);
     }
 
     private void showLeaderboard(Player viewer, String metric) {
@@ -384,6 +390,11 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
             refillChests(id);
         }
         m.running=true;
+        for (UUID uuid : m.players) {
+            String key = "stats.players." + uuid + ".games";
+            getConfig().set(key, getConfig().getInt(key) + 1);
+        }
+        saveConfig();
         ArenaSnapshot snapshot = captureArena(id);
         if (snapshot != null) arenaSnapshots.put(id, snapshot);
         if (mode.equals("bedwars")) startGenerators(m);

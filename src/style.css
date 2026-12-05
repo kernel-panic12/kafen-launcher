@@ -261,3 +261,122 @@ html { scroll-behavior: smooth; }
   outline: 2px solid #d5b5ff;
   outline-offset: 3px;
 }
+
+
+/* KAFEN classic launcher layout inspired by the supplied Legacy Launcher reference */
+@media (min-width: 901px) {
+  body {
+    background:
+      radial-gradient(ellipse at 18% 72%, #315d6944 0, transparent 38%),
+      radial-gradient(ellipse at 82% 18%, #7544a944 0, transparent 34%),
+      linear-gradient(135deg, #0d0b13, #15101d 58%, #0c1118);
+  }
+  .app-shell {
+    width: min(1500px, 100%);
+    padding: 14px 18px 18px;
+    grid-template-columns: 184px minmax(0, 1fr);
+    gap: 12px 15px;
+  }
+  .topbar {
+    padding: 0 3px 10px;
+    border-bottom-color: #9e78c733;
+  }
+  .brand-mark {
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+  }
+  .legacy-sidebar {
+    top: 10px;
+    min-height: calc(100vh - 74px);
+    padding: 10px 8px;
+    border-radius: 9px;
+    background: linear-gradient(180deg, #171421eF, #0e0d16f2);
+    backdrop-filter: blur(14px);
+  }
+  .nav-link {
+    min-height: 37px;
+    padding: 8px 10px;
+    border-radius: 7px;
+    font-size: 11px;
+  }
+  .welcome {
+    min-height: 116px;
+    padding: 17px 22px;
+    border-radius: 9px;
+    background:
+      linear-gradient(100deg, #142a31ed 0%, #171725ed 58%, #28183bed 100%);
+    border-color: #8d68b966;
+  }
+  .welcome:after { font-size: 145px; right: 5%; }
+  .welcome h1 { margin: 5px 0; font-size: clamp(24px, 2.4vw, 34px); }
+  .welcome .intro { max-width: 690px; font-size: 11px; line-height: 1.45; }
+  .welcome .eyebrow { font-size: 9px; }
+  .home-dashboard {
+    width: 100%;
+    min-height: 208px;
+    margin: 0;
+    grid-template-columns: minmax(0, 1.3fr) minmax(245px, .7fr);
+    border-radius: 9px;
+    border-color: #8e6ab966;
+    background: #12131d;
+    box-shadow: 0 10px 28px #0005, inset 0 1px #ffffff12;
+  }
+  .home-game-art {
+    min-height: 208px;
+    padding: 22px 26px;
+    background:
+      radial-gradient(ellipse at 78% 55%, #9862d444 0, transparent 34%),
+      linear-gradient(112deg, #17323a 0%, #1a1b2b 56%, #281b3a 100%);
+  }
+  .home-game-art:after { font-size: 205px; right: 5%; }
+  .home-game-art h2 { font-size: clamp(24px, 2.5vw, 35px); margin: 8px 0 5px; }
+  .home-game-art p { font-size: 11px; }
+  .home-game-actions { margin-top: 16px; gap: 9px; }
+  .home-play { min-width: 155px; min-height: 40px; }
+  .home-catalog { min-height: 36px; font-size: 11px; }
+  .home-quick-panel {
+    gap: 11px;
+    padding: 16px;
+    background: linear-gradient(155deg, #1a1b28, #12111b);
+    border-left-color: #6f578e66;
+  }
+  .quick-profile { padding-bottom: 9px; }
+  .quick-avatar { width: 34px; height: 34px; border-radius: 7px; }
+  .quick-stat { font-size: 10px; }
+  .quick-stat strong { font-size: 10px; }
+  .workspace {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 12px;
+  }
+  .selection-card {
+    padding: 14px;
+    border-radius: 9px;
+    background: linear-gradient(155deg, #1a1927, #101018 78%);
+    border-color: #70558e99;
+  }
+  .selected-version { font-size: 25px; margin: 9px 0 5px; }
+  .selection-card > p { font-size: 11px; }
+  .account-panel, .loader-installer {
+    margin: 10px 0;
+    padding: 10px;
+    border-radius: 8px;
+    background: #11121c;
+  }
+  .field-label { margin: 10px 0 5px; font-size: 10px; }
+  .text-field { padding: 9px 10px; border-radius: 7px; font-size: 11px; }
+  .primary-action, .secondary-action {
+    margin-top: 7px;
+    padding: 9px 11px;
+    border-radius: 7px;
+    font-size: 11px;
+  }
+  .selection-card .primary-action { min-height: 42px; }
+  .profiles-panel, .mods-panel {
+    border-radius: 9px;
+    padding: 14px;
+  }
+}
+@media (max-width: 900px) {
+  .home-dashboard { width: 100%; }
+}

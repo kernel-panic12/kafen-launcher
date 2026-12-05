@@ -30,6 +30,12 @@ export default function App() {
   const [error, setError] = useState("");
   const [clientId, setClientId] = useState("");
   const [account, setAccount] = useState<Account | null>(null);
+  const [elyAccount, setElyAccount] = useState<Account | null>(null);
+  const [authMode, setAuthMode] = useState<"offline" | "ely" | "microsoft">("offline");
+  const [elyUsername, setElyUsername] = useState("");
+  const [elyPassword, setElyPassword] = useState("");
+  const [elyTwoFactor, setElyTwoFactor] = useState("");
+  const [elyTwoFactorRequired, setElyTwoFactorRequired] = useState(false);
   const [loginCode, setLoginCode] = useState("");
   const [loginMessage, setLoginMessage] = useState("");
   const [loginBusy, setLoginBusy] = useState(false);
@@ -52,9 +58,15 @@ export default function App() {
     void window.kafen.getMods(profileId).then(setMods).catch(e => setError(String(e)));
     const stopProgress = window.kafen.onProgress(setProgress);
     const stopUpdates = window.kafen.onUpdateStatus(setUpdateStatus);
-    void window.kafen.getMicrosoftAccount()
-      .then(setAccount)
-      .catch(() => setLoginMessage("Сохранённую сессию не удалось восстановить. Войди снова."));
+    void Promise.all([
+      window.kafen.getMicrosoftAccount().catch(() => null),
+      window.kafen.getElyAccount().catch(() => null),
+    ]).then(([microsoft, ely]) => {
+      setAccount(microsoft);
+      setElyAccount(ely);
+      if (microsoft) setAuthMode("microsoft");
+      else if (ely) setAuthMode("ely");
+    });
     return () => { stopProgress(); stopUpdates(); };
   }, [profileId]);
 
@@ -199,6 +211,7 @@ export default function App() {
           }
           if (result.status === "complete" && result.account) {
             setAccount(result.account);
+            setAuthMode("microsoft");
             setLoginCode("");
             setLoginMessage("Аккаунт Minecraft подтверждён: " + result.account.name);
             setLoginBusy(false);
@@ -223,8 +236,39 @@ export default function App() {
     if (!window.kafen) return;
     await window.kafen.logoutMicrosoft();
     setAccount(null);
+    if (authMode === "microsoft") setAuthMode("offline");
     setLoginCode("");
-    setLoginMessage("Вы вышли из Microsoft-аккаунта. Можно играть в офлайн-режиме.");
+    setLoginMessage("Вы вышли из Microsoft-аккаунта.");
+  }
+
+  async function loginEly() {
+    if (!window.kafen) return;
+    setLoginBusy(true); setError(""); setLoginMessage("Проверяем аккаунт Ely.by…");
+    try {
+      const result = await window.kafen.loginEly({
+        username: elyUsername,
+        password: elyPassword,
+        twoFactorCode: elyTwoFactor,
+      });
+      setElyAccount(result);
+      setAuthMode("ely");
+      setElyPassword(""); setElyTwoFactor(""); setElyTwoFactorRequired(false);
+      setLoginMessage("Вход выполнен: " + result.name);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      if (message.includes("ELY_TWO_FACTOR_REQUIRED")) {
+        setElyTwoFactorRequired(true);
+        setLoginMessage("Для этого аккаунта включена двухфакторная защита. Введи текущий 6-значный код.");
+      } else setError(message);
+    } finally { setLoginBusy(false); }
+  }
+
+  async function logoutEly() {
+    if (!window.kafen) return;
+    await window.kafen.logoutEly();
+    setElyAccount(null);
+    if (authMode === "ely") setAuthMode("offline");
+    setLoginMessage("Вы вышли из Ely.by.");
   }
 
   async function launch() {
@@ -232,7 +276,7 @@ export default function App() {
     setBusy(true);
     setError("");
     try {
-      const result = await window.kafen.launchVersion({ versionId: selected.id, username, javaPath, profileId, memoryMb });
+      const result = await window.kafen.launchVersion({ versionId: selected.id, username, javaPath, profileId, memoryMb, authMode });
       setNotice("Запуск Minecraft " + result.versionId + " выполнен для " + result.username + ".");
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -261,6 +305,7 @@ export default function App() {
   }
 
   const isInstalled = selected ? installed.includes(selected.id) : false;
+  const activeAccount = authMode === "microsoft" ? account : authMode === "ely" ? elyAccount : null;
 
   return (
     <main className="app-shell">
@@ -300,7 +345,7 @@ export default function App() {
           </div>
           <div className="quick-stat"><span>Версия</span><strong>{selected?.id || "Не выбрана"}</strong></div>
           <div className="quick-stat"><span>Состояние</span><strong>{selected ? (isInstalled ? "Установлена" : "Не установлена") : "Ожидает выбора"}</strong></div>
-          <div className="quick-stat"><span>Игрок</span><strong>{account?.name || username || "Не задан"}</strong></div>
+          <div className="quick-stat"><span>Игрок</span><strong>{activeAccount?.name || (authMode === "offline" ? username : "Не авторизован")}</strong></div>
         </aside>
       </section>
       {desktop && <section style={{margin:"18px auto",maxWidth:1180,padding:"16px 20px",border:"1px solid #8b5cf655",borderRadius:14,background:"#151020"}} aria-live="polite"><div className="eyebrow">ОБНОВЛЕНИЯ KAFEN</div><p style={{margin:"8px 0",color:"#d9c9ee"}}>{updateStatus.event==="checking"?"Проверяем наличие обновлений…":updateStatus.event==="available"?"Доступна новая версия "+(updateStatus.version||"")+".":updateStatus.event==="download-progress"?"Загрузка обновления: "+(updateStatus.percent??0)+"%":updateStatus.event==="downloaded"?"Обновление "+(updateStatus.version||"")+" загружено. Перезапусти KAFEN для установки.":updateStatus.event==="not-available"?"У тебя последняя версия KAFEN.":updateStatus.event==="error"?"Не удалось проверить/загрузить обновление: "+(updateStatus.message||"ошибка"):"KAFEN может проверять обновления и устанавливать их после подтверждения."}</p><div style={{display:"flex",gap:10,flexWrap:"wrap"}}><button className="secondary-action" onClick={()=>void window.kafen!.checkForUpdates().catch(e=>setUpdateStatus({event:"error",message:String(e)}))}>Проверить обновления</button>{updateStatus.event==="available"&&<button className="primary-action" onClick={()=>void window.kafen!.downloadUpdate().catch(e=>setUpdateStatus({event:"error",message:String(e)}))}>Скачать обновление</button>}{updateStatus.event==="downloaded"&&<button className="primary-action" onClick={()=>void window.kafen!.installUpdate()}>Перезапустить и установить</button>}</div></section>}
@@ -347,30 +392,53 @@ export default function App() {
           </div>}
 
           <div className="account-panel" id="account">
-            <span className="eyebrow">MICROSOFT / MINECRAFT</span>
-            {account ? (
-              <>
-                <strong className="account-name">{account.name}</strong>
-                <p className="account-state">Лицензия Minecraft Java подтверждена.</p>
-                <button className="secondary-action" onClick={() => void logoutMicrosoft()}>Выйти из аккаунта</button>
-              </>
-            ) : (
-              <>
-                <label className="field-label">Client ID публичного приложения</label>
-                <input className="text-field" value={clientId} onChange={e => setClientId(e.target.value.trim())} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
-                <button className="secondary-action" disabled={!desktop || loginBusy || !clientId.trim()} onClick={() => void loginMicrosoft()}>
-                  {loginBusy ? "Ожидаем подтверждение…" : "Войти через Microsoft"}
-                </button>
-                {loginCode && <div className="login-code"><small>Код для страницы Microsoft</small><strong>{loginCode}</strong></div>}
-                {loginMessage && <p className="status-line">{loginMessage}</p>}
-              </>
-            )}
+            <span className="eyebrow">СПОСОБ ВХОДА В KAFEN</span>
+            <div className="loader-controls" style={{margin:"12px 0",flexWrap:"wrap"}}>
+              <button className={authMode === "offline" ? "primary-action" : "secondary-action"} onClick={() => setAuthMode("offline")}>Без пароля</button>
+              <button className={authMode === "ely" ? "primary-action" : "secondary-action"} onClick={() => setAuthMode("ely")}>Ely.by</button>
+              <button className={authMode === "microsoft" ? "primary-action" : "secondary-action"} onClick={() => setAuthMode("microsoft")}>Microsoft</button>
+            </div>
+
+            {authMode === "offline" && <>
+              <strong className="account-name">Быстрый вход по нику</strong>
+              <p className="account-state">Без лицензии. Подходит для одиночной игры, локальной сети и серверов без проверки лицензии. Скин не будет виден другим игрокам без дополнительной поддержки на сервере.</p>
+              <label className="field-label">Игровой ник (до 16 символов)</label>
+              <input className="text-field" value={username} maxLength={16} onChange={e => setUsername(e.target.value.replace(/[^a-zA-Z0-9_]/g, ""))} placeholder="KafenPlayer" />
+            </>}
+
+            {authMode === "ely" && (elyAccount ? <>
+              <strong className="account-name">{elyAccount.name}</strong>
+              <p className="account-state">Вход через Ely.by активен. Для поддержки скинов используется authlib-injector; сервер должен поддерживать Ely.by.</p>
+              <button className="secondary-action" onClick={() => void logoutEly()}>Выйти из Ely.by</button>
+            </> : <>
+              <strong className="account-name">Аккаунт Ely.by</strong>
+              <p className="account-state">Введённые данные отправляются напрямую на официальный сервер авторизации Ely.by по HTTPS. Пароль KAFEN не сохраняет.</p>
+              <label className="field-label">Логин или E-mail Ely.by</label>
+              <input className="text-field" value={elyUsername} onChange={e => setElyUsername(e.target.value)} placeholder="name@example.com" autoComplete="username" />
+              <label className="field-label">Пароль Ely.by</label>
+              <input className="text-field" type="password" value={elyPassword} onChange={e => setElyPassword(e.target.value)} placeholder="Пароль аккаунта" autoComplete="current-password" />
+              {elyTwoFactorRequired && <>
+                <label className="field-label">Код двухфакторной защиты</label>
+                <input className="text-field" inputMode="numeric" maxLength={6} value={elyTwoFactor} onChange={e => setElyTwoFactor(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="000000" />
+              </>}
+              <button className="secondary-action" disabled={!desktop || loginBusy || !elyUsername.trim() || !elyPassword} onClick={() => void loginEly()}>{loginBusy ? "Входим…" : "Войти через Ely.by"}</button>
+            </>)}
+
+            {authMode === "microsoft" && (account ? <>
+              <strong className="account-name">{account.name}</strong>
+              <p className="account-state">Лицензия Minecraft Java подтверждена официальной авторизацией Microsoft.</p>
+              <button className="secondary-action" onClick={() => void logoutMicrosoft()}>Выйти из Microsoft</button>
+            </> : <>
+              <strong className="account-name">Microsoft Account</strong>
+              <p className="account-state">Официальный вход для владельцев лицензии Minecraft Java.</p>
+              <label className="field-label">Client ID публичного приложения Microsoft</label>
+              <input className="text-field" value={clientId} onChange={e => setClientId(e.target.value.trim())} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
+              <button className="secondary-action" disabled={!desktop || loginBusy || !clientId.trim()} onClick={() => void loginMicrosoft()}>{loginBusy ? "Ожидаем подтверждение…" : "Войти через Microsoft"}</button>
+              {loginCode && <div className="login-code"><small>Код для страницы Microsoft</small><strong>{loginCode}</strong></div>}
+            </>)}
+            {loginMessage && <p className="status-line">{loginMessage}</p>}
           </div>
 
-          {!account && <>
-            <label className="field-label">Имя игрока (офлайн)</label>
-            <input className="text-field" value={username} maxLength={16} onChange={e => setUsername(e.target.value.replace(/[^a-zA-Z0-9_]/g, ""))} placeholder="KafenPlayer" />
-          </>}
           <div id="settings"><label className="field-label">Память для Minecraft: {memoryMb >= 1024 ? (memoryMb / 1024).toFixed(1) + " ГБ" : memoryMb + " МБ"}</label>          <input type="range" min="1024" max="8192" step="512" value={memoryMb} onChange={e => setMemoryMb(Number(e.target.value))} aria-label="Оперативная память для Minecraft" disabled={!desktop} />          <label className="field-label">Путь к Java (необязательно)</label>
           <input className="text-field" value={javaPath} onChange={e => setJavaPath(e.target.value)} placeholder="java или полный путь к java.exe" />
           {desktop && <>
@@ -384,7 +452,7 @@ export default function App() {
           {progress && busy && <div className="progress-wrap"><div className="progress-track"><div className="progress-fill" style={{width: progress.percent + "%"}} /></div><small>{progress.percent}% · {progress.message}</small></div>}
           {error && <p className="error-line" role="alert">{error}</p>}
           {!desktop && <div className="selection-note">Для установки и запуска открой desktop-сборку KAFEN. В браузере доступен только каталог.</div>}
-          <div className="selection-note">Вход через Microsoft проверяет профиль и лицензию Minecraft Java. Если не входить, останется офлайн-режим для одиночной игры.</div>
+          <div className="selection-note">Доступны три способа: быстрый вход без пароля, аккаунт Ely.by или официальная авторизация Microsoft.</div>
         </aside>
       </section>
       <footer>© KAFEN Launcher · Независимый проект · Minecraft is a Mojang property.</footer>

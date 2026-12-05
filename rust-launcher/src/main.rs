@@ -5,9 +5,11 @@ use sha1::{Digest, Sha1};
 use std::{fs, path::PathBuf, sync::mpsc::{self, Receiver, Sender}, thread};
 
 const MANIFEST_URL: &str = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
-const PURPLE: egui::Color32 = egui::Color32::from_rgb(164, 92, 255);
-const BG: egui::Color32 = egui::Color32::from_rgb(13, 10, 21);
-const PANEL: egui::Color32 = egui::Color32::from_rgb(24, 19, 35);
+const PURPLE: egui::Color32 = egui::Color32::from_rgb(174, 105, 255);
+const PURPLE_DARK: egui::Color32 = egui::Color32::from_rgb(104, 45, 170);
+const BG: egui::Color32 = egui::Color32::from_rgb(15, 12, 21);
+const PANEL: egui::Color32 = egui::Color32::from_rgb(27, 22, 36);
+const MUTED: egui::Color32 = egui::Color32::from_rgb(151, 139, 165);
 
 #[derive(Clone, Deserialize)]
 struct Version {
@@ -42,7 +44,6 @@ struct KafenApp {
     tab: String,
     status: String,
     busy: bool,
-    guest: bool,
     show_snapshots: bool,
 }
 impl KafenApp {
@@ -51,8 +52,9 @@ impl KafenApp {
         let mut app = Self {
             tx, rx, versions: Vec::new(), filtered: Vec::new(), selected: String::new(),
             search: String::new(), username: "KafenPlayer".into(), java_path: String::new(),
-            memory: 4096.0, tab: "Главная".into(), status: "Подключись к каталогу Mojang, чтобы загрузить версии.".into(),
-            busy: false, guest: true, show_snapshots: false,
+            memory: 4096.0, tab: "Главная".into(),
+            status: "Подключаемся к официальному каталогу Minecraft…".into(),
+            busy: false, show_snapshots: false,
         };
         app.refresh_catalog();
         app
@@ -65,7 +67,7 @@ impl KafenApp {
     fn refresh_catalog(&mut self) {
         if self.busy { return; }
         self.busy = true;
-        self.status = "Загружаем официальный каталог Minecraft…".into();
+        self.status = "Загружаем официальный каталог Mojang…".into();
         let tx = self.tx.clone();
         thread::spawn(move || {
             let result = (|| -> anyhow::Result<Vec<Version>> {
@@ -79,7 +81,7 @@ impl KafenApp {
         if self.busy || self.selected.is_empty() { return; }
         let Some(version) = self.versions.iter().find(|v| v.id == self.selected).cloned() else { return; };
         self.busy = true;
-        self.status = format!("Загружаем метаданные {}…", version.id);
+        self.status = format!("Загружаем клиент Minecraft {}…", version.id);
         let tx = self.tx.clone();
         thread::spawn(move || {
             let result = (|| -> anyhow::Result<String> {
@@ -97,7 +99,7 @@ impl KafenApp {
                 }
                 fs::write(dir.join(format!("{}.jar", version.id)), &bytes)?;
                 fs::write(dir.join(format!("{}.json", version.id)), serde_json::to_vec_pretty(&meta)?)?;
-                Ok(format!("Клиент {} загружен и проверен. Для полноценной установки ещё нужны библиотеки, assets и runtime.", version.id))
+                Ok(format!("Клиент {} загружен и проверен. Для запуска ещё нужны библиотеки, assets и runtime.", version.id))
             })().map_err(|e| e.to_string());
             let _ = tx.send(Message::Install(result));
         });
@@ -110,14 +112,14 @@ impl KafenApp {
                     let count = v.len();
                     self.versions = v;
                     self.apply_filter();
-                    self.status = format!("Каталог Mojang загружен: {} версий.", count);
+                    self.status = format!("Официальный каталог загружен: {} версий.", count);
                     if self.selected.is_empty() {
                         self.selected = self.versions.iter().find(|v| v.kind == "release").map(|v| v.id.clone()).unwrap_or_default();
                     }
                 }
-                Message::Catalog(Err(e)) => self.status = format!("Ошибка каталога: {}", e),
+                Message::Catalog(Err(e)) => self.status = format!("Не удалось загрузить каталог: {}", e),
                 Message::Install(Ok(s)) => self.status = s,
-                Message::Install(Err(e)) => self.status = format!("Ошибка установки: {}", e),
+                Message::Install(Err(e)) => self.status = format!("Ошибка загрузки: {}", e),
             }
         }
     }
@@ -127,6 +129,23 @@ impl KafenApp {
             .filter(|v| (self.show_snapshots || v.kind == "release") && v.id.to_lowercase().contains(&q))
             .take(250).cloned().collect();
     }
+    fn nav_button(ui: &mut egui::Ui, current: &str, item: &str, glyph: &str) -> bool {
+        let active = current == item;
+        let label = if active {
+            egui::RichText::new(format!("  {}   {}", glyph, item)).strong().color(PURPLE)
+        } else {
+            egui::RichText::new(format!("  {}   {}", glyph, item)).color(egui::Color32::from_rgb(205, 197, 216))
+        };
+        ui.add_sized([ui.available_width(), 42.0],
+            egui::Button::new(label).fill(if active { egui::Color32::from_rgb(54, 37, 73) } else { PANEL })
+        ).clicked()
+    }
+    fn section_title(ui: &mut egui::Ui, eyebrow: &str, title: &str, subtitle: &str) {
+        ui.label(egui::RichText::new(eyebrow).size(10.0).strong().color(PURPLE));
+        ui.add_space(5.0);
+        ui.heading(egui::RichText::new(title).size(27.0).strong().color(egui::Color32::WHITE));
+        ui.label(egui::RichText::new(subtitle).size(12.0).color(MUTED));
+    }
 }
 impl eframe::App for KafenApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
@@ -135,121 +154,170 @@ impl eframe::App for KafenApp {
         let mut style = (*ctx.style()).clone();
         style.visuals.window_fill = BG;
         style.visuals.panel_fill = BG;
-        style.visuals.widgets.active.bg_fill = PURPLE;
-        style.visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(112, 62, 177);
+        style.visuals.widgets.active.bg_fill = PURPLE_DARK;
+        style.visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(70, 49, 91);
+        style.visuals.selection.bg_fill = PURPLE_DARK;
         style.spacing.item_spacing = egui::vec2(10.0, 10.0);
         ctx.set_style(style);
 
-        egui::TopBottomPanel::top("top").exact_height(62.0).show(ctx, |ui| {
+        egui::TopBottomPanel::top("legacy_topbar").exact_height(58.0).frame(egui::Frame::side_top_panel(&ctx.style()).fill(egui::Color32::from_rgb(19, 15, 27))).show(ctx, |ui| {
             ui.horizontal_centered(|ui| {
+                ui.add_space(7.0);
                 ui.label(egui::RichText::new("K").size(30.0).strong().color(PURPLE));
                 ui.vertical(|ui| {
-                    ui.label(egui::RichText::new("KAFEN").size(20.0).strong());
-                    ui.label(egui::RichText::new("LAUNCHER  •  RUST EDITION").size(9.0).color(egui::Color32::GRAY));
+                    ui.label(egui::RichText::new("KAFEN").size(17.0).strong().color(egui::Color32::WHITE));
+                    ui.label(egui::RichText::new("MINECRAFT LAUNCHER").size(8.0).color(MUTED));
                 });
+                ui.separator();
+                ui.label(egui::RichText::new("Главная").size(12.0).strong().color(if self.tab == "Главная" { PURPLE } else { MUTED }));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(egui::RichText::new("0.8.0 PREVIEW").color(PURPLE).strong());
-                    ui.label("●  Независимый проект");
+                    ui.label(egui::RichText::new("●  RUST EDITION 0.8.0").size(10.0).strong().color(PURPLE));
+                    ui.label(egui::RichText::new("Независимый проект").size(10.0).color(MUTED));
                 });
             });
         });
-        egui::SidePanel::left("sidebar").resizable(false).exact_width(190.0).frame(egui::Frame::side_top_panel(&ctx.style()).fill(PANEL)).show(ctx, |ui| {
-            ui.add_space(18.0);
-            for item in ["Главная", "Версии", "Профили", "Моды", "Настройки"] {
-                let selected = self.tab == item;
-                let text = if selected { egui::RichText::new(format!("▌  {}", item)).strong().color(PURPLE) } else { egui::RichText::new(format!("    {}", item)).color(egui::Color32::LIGHT_GRAY) };
-                if ui.add_sized([ui.available_width(), 38.0], egui::Button::new(text).fill(if selected { egui::Color32::from_rgb(44, 30, 63) } else { PANEL })).clicked() {
-                    self.tab = item.into();
+
+        egui::SidePanel::left("legacy_sidebar").resizable(false).exact_width(218.0)
+            .frame(egui::Frame::side_top_panel(&ctx.style()).fill(PANEL))
+            .show(ctx, |ui| {
+                ui.add_space(17.0);
+                egui::Frame::group(ui.style()).fill(egui::Color32::from_rgb(35, 28, 46)).inner_margin(12.0).show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(egui::RichText::new("◉").size(25.0).color(PURPLE));
+                        ui.vertical(|ui| {
+                            ui.label(egui::RichText::new(&self.username).strong().color(egui::Color32::WHITE));
+                            ui.label(egui::RichText::new("Локальный профиль").size(10.0).color(MUTED));
+                        });
+                    });
+                    ui.add_space(5.0);
+                    ui.label(egui::RichText::new("Гостевой режим").size(9.0).color(MUTED));
+                });
+                ui.add_space(22.0);
+                ui.label(egui::RichText::new("НАВИГАЦИЯ").size(9.0).strong().color(MUTED));
+                ui.add_space(6.0);
+                for (item, glyph) in [("Главная", "⌂"), ("Версии", "▤"), ("Профили", "◉"), ("Моды", "◇"), ("Настройки", "⚙")] {
+                    if Self::nav_button(ui, &self.tab, item, glyph) { self.tab = item.into(); }
                 }
-            }
-            ui.add_space(24.0);
-            ui.separator();
-            ui.label(egui::RichText::new("АККАУНТ").size(10.0).color(egui::Color32::GRAY));
-            ui.label(if self.guest { "◉  Гостевой профиль" } else { "●  Microsoft" });
-            ui.add_space(8.0);
-            ui.label(egui::RichText::new("Сборка 0.8.0 • Rust").size(10.0).color(egui::Color32::GRAY));
-        });
+                ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
+                    ui.separator();
+                    ui.label(egui::RichText::new("KAFEN LAUNCHER 0.8.0").size(9.0).strong().color(PURPLE));
+                    ui.label(egui::RichText::new("Minecraft Java Edition").size(9.0).color(MUTED));
+                });
+            });
+
         egui::CentralPanel::default().frame(egui::Frame::central_panel(&ctx.style()).fill(BG).inner_margin(egui::Margin::same(26))).show(ctx, |ui| {
             match self.tab.as_str() {
                 "Главная" => {
-                    ui.label(egui::RichText::new("ДОБРО ПОЖАЛОВАТЬ В KAFEN").size(11.0).color(PURPLE).strong());
-                    ui.add_space(8.0);
-                    ui.heading(egui::RichText::new("Твой мир. Твои правила.").size(32.0).strong());
-                    ui.label("Лаунчер Minecraft Java Edition на Rust");
-                    ui.add_space(24.0);
-                    egui::Frame::group(ui.style()).fill(PANEL).rounding(12.0).inner_margin(20.0).show(ui, |ui| {
-                        ui.label(egui::RichText::new("ЗАПУСК ИГРЫ").size(11.0).color(PURPLE).strong());
-                        ui.add_space(12.0);
+                    Self::section_title(ui, "ГЛАВНАЯ", "Minecraft", "Выбери профиль и версию игры, чтобы подготовить запуск.");
+                    ui.add_space(18.0);
+                    egui::Frame::group(ui.style()).fill(egui::Color32::from_rgb(30, 23, 40)).inner_margin(20.0).show(ui, |ui| {
                         ui.horizontal(|ui| {
-                            ui.label("Версия Minecraft");
-                            ui.add(egui::TextEdit::singleline(&mut self.selected).desired_width(170.0));
-                            if ui.button("↻").clicked() { self.refresh_catalog(); }
+                            ui.vertical(|ui| {
+                                ui.label(egui::RichText::new("ТВОЯ ИГРА НАЧИНАЕТСЯ ЗДЕСЬ").size(10.0).strong().color(PURPLE));
+                                ui.add_space(4.0);
+                                ui.heading(egui::RichText::new("Добро пожаловать!").size(23.0).strong());
+                                ui.label(egui::RichText::new("KAFEN Launcher — твой Minecraft в одном месте.").size(11.0).color(MUTED));
+                            });
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                ui.label(egui::RichText::new("K").size(64.0).strong().color(PURPLE));
+                            });
                         });
-                        ui.horizontal(|ui| {
-                            ui.label("Игровой ник");
-                            ui.add(egui::TextEdit::singleline(&mut self.username).desired_width(170.0));
+                    });
+                    ui.add_space(18.0);
+                    ui.columns(2, |cols| {
+                        cols[0].label(egui::RichText::new("ВЕРСИЯ ИГРЫ").size(10.0).strong().color(MUTED));
+                        cols[1].label(egui::RichText::new("ИГРОВОЙ ПРОФИЛЬ").size(10.0).strong().color(MUTED));
+                        cols[0].add_space(3.0);
+                        cols[1].add_space(3.0);
+                        cols[0].horizontal(|ui| {
+                            ui.add(egui::TextEdit::singleline(&mut self.selected).desired_width(125.0).hint_text("Например 1.21.4"));
+                            if ui.button("▾").clicked() { self.tab = "Версии".into(); }
                         });
-                        ui.add_space(8.0);
-                        ui.add_enabled(false, egui::Button::new(egui::RichText::new("▶  ИГРАТЬ").size(18.0).strong()).min_size(egui::vec2(210.0, 48.0)));
-                        ui.label(egui::RichText::new("Запуск игры появится после переноса полного установщика и авторизации.").size(11.0).color(egui::Color32::GRAY));
+                        cols[1].add(egui::TextEdit::singleline(&mut self.username).desired_width(170.0));
                     });
                     ui.add_space(16.0);
-                    ui.label(egui::RichText::new("СОСТОЯНИЕ").size(11.0).color(PURPLE).strong());
-                    ui.label(&self.status);
+                    egui::Frame::group(ui.style()).fill(PANEL).inner_margin(16.0).show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.vertical(|ui| {
+                                ui.label(egui::RichText::new("ГОТОВ К ИГРЕ").size(10.0).strong().color(PURPLE));
+                                ui.label(egui::RichText::new(format!("Minecraft {}", if self.selected.is_empty() { "—" } else { &self.selected })).size(14.0).strong());
+                            });
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                ui.add_enabled(false, egui::Button::new(egui::RichText::new("▶  ИГРАТЬ").size(16.0).strong().color(egui::Color32::WHITE)).fill(PURPLE_DARK).min_size(egui::vec2(180.0, 48.0)));
+                            });
+                        });
+                        ui.label(egui::RichText::new("Запуск игры станет доступен после переноса полного установщика, runtime и авторизации.").size(10.0).color(MUTED));
+                    });
+                    ui.add_space(14.0);
+                    ui.label(egui::RichText::new("НОВОСТИ И СОСТОЯНИЕ").size(10.0).strong().color(PURPLE));
+                    ui.label(egui::RichText::new(&self.status).size(11.0).color(MUTED));
                 }
                 "Версии" => {
-                    ui.heading("Каталог Minecraft");
-                    ui.label("Официальный каталог Mojang • Releases и Snapshots");
+                    Self::section_title(ui, "БИБЛИОТЕКА", "Версии Minecraft", "Официальный каталог Mojang: релизы и тестовые версии.");
+                    ui.add_space(14.0);
                     ui.horizontal(|ui| {
-                        ui.add(egui::TextEdit::singleline(&mut self.search).hint_text("Найти версию…").desired_width(220.0));
-                        if ui.checkbox(&mut self.show_snapshots, "Показывать snapshots").changed() { self.apply_filter(); }
-                        if ui.button("Обновить").clicked() { self.refresh_catalog(); }
+                        ui.add(egui::TextEdit::singleline(&mut self.search).hint_text("Поиск версии…").desired_width(210.0));
+                        if ui.checkbox(&mut self.show_snapshots, "Snapshots").changed() { self.apply_filter(); }
+                        if ui.button("↻ Обновить").clicked() { self.refresh_catalog(); }
                     });
                     self.apply_filter();
-                    egui::ScrollArea::vertical().max_height(380.0).show(ui, |ui| {
+                    ui.add_space(8.0);
+                    egui::ScrollArea::vertical().max_height(340.0).show(ui, |ui| {
                         for v in self.filtered.iter().take(100) {
-                            ui.horizontal(|ui| {
-                                let label = format!("{}   ·   {}", v.id, v.kind.to_uppercase());
-                                if ui.selectable_label(self.selected == v.id, label).clicked() { self.selected = v.id.clone(); }
-                                ui.label(egui::RichText::new(&v.releaseTime).size(10.0).color(egui::Color32::GRAY));
-                            });
+                            let selected = self.selected == v.id;
+                            let label = format!("{}     {}     {}", if selected { "◆" } else { "◇" }, v.id, v.kind.to_uppercase());
+                            if ui.selectable_label(selected, label).clicked() { self.selected = v.id.clone(); }
                         }
                     });
+                    ui.add_space(8.0);
                     if ui.button("Скачать клиент выбранной версии").clicked() { self.install_selected(); }
-                    ui.label("В этой preview-сборке загружается клиентский JAR с проверкой SHA-1. Библиотеки и assets пока не устанавливаются.");
+                    ui.label(egui::RichText::new(&self.status).size(10.0).color(MUTED));
+                    ui.label(egui::RichText::new("Preview загружает только client JAR. Полная установка пока не реализована.").size(10.0).color(MUTED));
                 }
                 "Профили" => {
-                    ui.heading("Профиль игрока");
-                    ui.label("Локальный профиль для одиночной игры");
-                    ui.text_edit_singleline(&mut self.username);
-                    ui.label("Гостевой режим не подтверждает владение Minecraft и не подходит для online-mode серверов.");
+                    Self::section_title(ui, "АККАУНТ", "Игровой профиль", "Локальное имя для предварительного просмотра интерфейса.");
+                    ui.add_space(15.0);
+                    ui.label("Имя игрока");
+                    ui.add(egui::TextEdit::singleline(&mut self.username).desired_width(250.0));
+                    ui.label(egui::RichText::new("Гостевой профиль не заменяет лицензию Minecraft и Microsoft-вход.").size(10.0).color(MUTED));
                 }
                 "Моды" => {
-                    ui.heading("Менеджер модов");
-                    ui.label("Интеграция Fabric / Forge / Quilt и управление JAR-модами ещё переносится в Rust-ядро.");
+                    Self::section_title(ui, "МОДИФИКАЦИИ", "Моды и загрузчики", "Fabric, Forge, Quilt и управление JAR-модами.");
+                    ui.add_space(15.0);
+                    egui::Frame::group(ui.style()).fill(PANEL).inner_margin(18.0).show(ui, |ui| {
+                        ui.label(egui::RichText::new("СКОРО В RUST EDITION").strong().color(PURPLE));
+                        ui.label(egui::RichText::new("Перенос мод-менеджера и установки загрузчиков ещё не завершён.").color(MUTED));
+                    });
                 }
                 "Настройки" => {
-                    ui.heading("Настройки запуска");
-                    ui.horizontal(|ui| { ui.label("Путь к Java"); ui.text_edit_singleline(&mut self.java_path); });
-                    ui.add(egui::Slider::new(&mut self.memory, 1024.0..=16384.0).step_by(512.0).text("Память (МБ)"));
-                    ui.label("Параметры будут применяться после реализации полного запуска Minecraft.");
+                    Self::section_title(ui, "ПАРАМЕТРЫ", "Настройки лаунчера", "Параметры будущего запуска Minecraft.");
+                    ui.add_space(15.0);
+                    ui.horizontal(|ui| { ui.label("Путь к Java"); ui.add(egui::TextEdit::singleline(&mut self.java_path).desired_width(260.0)); });
+                    ui.add(egui::Slider::new(&mut self.memory, 1024.0..=16384.0).step_by(512.0).text("Оперативная память (МБ)"));
+                    ui.label(egui::RichText::new("Эти параметры пока не применяются к запуску игры.").size(10.0).color(MUTED));
                 }
                 _ => {}
             }
-            ui.add_space(16.0);
+            ui.add_space(12.0);
             ui.separator();
             ui.horizontal(|ui| {
-                ui.label(egui::RichText::new("KAFEN 0.8.0").color(PURPLE).strong());
-                ui.label(egui::RichText::new("Это ранняя preview-сборка. Не все функции Electron-версии перенесены.").size(10.0).color(egui::Color32::GRAY));
+                ui.label(egui::RichText::new("KAFEN").strong().color(PURPLE));
+                ui.label(egui::RichText::new("0.8.0 Rust Preview  •  независимый проект").size(9.0).color(MUTED));
             });
         });
         if self.busy { ctx.request_repaint_after(std::time::Duration::from_millis(100)); }
     }
 }
+fn app_icon() -> Option<egui::IconData> {
+    let image = image::load_from_memory(include_bytes!("../assets/kafen-icon.png")).ok()?.into_rgba8();
+    let (width, height) = image.dimensions();
+    Some(egui::IconData { rgba: image.into_raw(), width, height })
+}
 fn main() -> eframe::Result<()> {
-    let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size([1080.0, 700.0]).with_min_inner_size([820.0, 580.0]),
-        ..Default::default()
-    };
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_inner_size([1120.0, 740.0])
+        .with_min_inner_size([900.0, 620.0]);
+    if let Some(icon) = app_icon() { viewport = viewport.with_icon(std::sync::Arc::new(icon)); }
+    let options = eframe::NativeOptions { viewport, ..Default::default() };
     eframe::run_native("KAFEN Launcher", options, Box::new(|_cc| Ok(Box::new(KafenApp::new()))))
 }

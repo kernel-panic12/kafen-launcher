@@ -268,12 +268,29 @@ async function launchVersion({versionId,username,javaPath,profileId="default",me
  if(Array.isArray(meta.arguments?.game))for(const x of meta.arguments.game)args.push(...argValues(x,features,vars));
  else if(meta.minecraftArguments)args.push(...meta.minecraftArguments.split(" ").map(x=>sub(x,vars)));
  else args.push("--username",name,"--version",versionId,"--gameDir",game,"--assetsDir",assets,"--assetIndex",vars.assets_index_name,"--uuid",uuid,"--accessToken",accessToken,"--userType",userType);
- const java=javaPath?.trim()||"java";
- const javaInfo=await execFileAsync(java,["-version"],{windowsHide:true});
- const javaText=(javaInfo.stderr||"")+" "+(javaInfo.stdout||"");
- const match=javaText.match(/version "?(?:1\.)?(\d+)/i);
- const actualMajor=match?Number(match[1]):0, requiredMajor=Number(meta.javaVersion?.major||0);
- if(requiredMajor&&actualMajor&&actualMajor<requiredMajor)throw new Error("Для Minecraft "+versionId+" нужна Java "+requiredMajor+" или новее. Найдена Java "+actualMajor+".");
+ let java=javaPath?.trim()||"java";
+ let javaInfo;
+ try{
+  javaInfo=await execFileAsync(java,["-version"],{windowsHide:true});
+ }catch{
+  sendProgress({versionId,phase:"java",percent:1,message:"Java не найдена. Устанавливаем подходящую версию автоматически…"});
+  const runtime=await installJavaForVersion(versionId);
+  java=runtime.path;
+  javaInfo=await execFileAsync(java,["-version"],{windowsHide:true});
+ }
+ let javaText=(javaInfo.stderr||"")+" "+(javaInfo.stdout||"");
+ let match=javaText.match(/version "?(?:1\.)?(\d+)/i);
+ let actualMajor=match?Number(match[1]):0, requiredMajor=Number(meta.javaVersion?.major||0);
+ if(requiredMajor&&actualMajor&&actualMajor<requiredMajor){
+  sendProgress({versionId,phase:"java",percent:1,message:"Обновляем Java до версии "+requiredMajor+"…"});
+  const runtime=await installJavaForVersion(versionId);
+  java=runtime.path;
+  javaInfo=await execFileAsync(java,["-version"],{windowsHide:true});
+  javaText=(javaInfo.stderr||"")+" "+(javaInfo.stdout||"");
+  match=javaText.match(/version "?(?:1\.)?(\d+)/i);
+  actualMajor=match?Number(match[1]):0;
+  if(actualMajor&&actualMajor<requiredMajor)throw new Error("Для Minecraft "+versionId+" нужна Java "+requiredMajor+". Автоматически установленная Java "+actualMajor+" не подходит.");
+ }
  const logsDir=path.join(game,"logs");await fsp.mkdir(logsDir,{recursive:true});
  const logStream=fs.createWriteStream(path.join(logsDir,"kafen-latest.log"),{flags:"w"});
  const child=spawn(java,args,{cwd:game,windowsHide:true,stdio:["ignore",logStream,logStream]});
@@ -321,12 +338,15 @@ async function installJavaForVersion(versionId){
  }
  sendProgress({versionId,phase:"java",percent:2,message:"Скачиваем Java "+major+" (Eclipse Temurin)…"});
  const url="https://api.adoptium.net/v3/binary/latest/"+major+"/ga/"+os+"/"+arch+"/jre/hotspot/normal/eclipse?project=jdk";
- const archive=path.join(app.getPath("temp"),"kafen-java-"+major+"-"+process.pid+".zip");
+ const archive=path.join(app.getPath("temp"),"kafen-java-"+major+"-"+process.pid+(os==="windows"?".zip":".tar.gz"));
  await downloadFile(url,archive);
  sendProgress({versionId,phase:"java",percent:55,message:"Распаковываем Java "+major+"…"});
  await fsp.rm(root,{recursive:true,force:true});
  await fsp.mkdir(root,{recursive:true});
- try{await extract(archive,{dir:root})}finally{await fsp.rm(archive,{force:true})}
+ try{
+  if(os==="windows")await extract(archive,{dir:root});
+  else await execFileAsync("tar",["-xzf",archive,"-C",root],{windowsHide:true,maxBuffer:16*1024*1024});
+ }finally{await fsp.rm(archive,{force:true})}
  const executable=await findJavaExecutable(root);
  if(!executable)throw new Error("Архив Java распакован, но исполняемый файл не найден.");
  if(process.platform==="linux")await fsp.chmod(executable,0o755);

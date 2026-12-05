@@ -309,9 +309,17 @@ export default function App() {
 
   return (
     <main className="app-shell">
-      <header className="topbar">
-        <a className="brand" href="#"><span className="brand-mark">K</span><span><b>KAFEN</b><small>LAUNCHER</small></span></a>
-        <span className="build-tag">{desktop ? "KAFEN 0.7.0 PREVIEW" : "WEB VERSION HUB"}</span>
+      <header className="topbar app-titlebar">
+        <a className="brand" href="#home"><span className="brand-mark">K</span><span><b>KAFEN</b><small>LAUNCHER</small></span></a>
+        <div className="titlebar-center"><span className="titlebar-dot" /> MINECRAFT JAVA LAUNCHER <span className="titlebar-version">0.7.0</span></div>
+        <div className="titlebar-actions">
+          <span className="build-tag">{desktop ? "PREVIEW" : "WEB HUB"}</span>
+          {desktop && <div className="window-controls">
+            <button type="button" aria-label="Свернуть" title="Свернуть" onClick={() => void window.kafen!.minimizeWindow()}><span>−</span></button>
+            <button type="button" aria-label="Развернуть" title="Развернуть" onClick={() => void window.kafen!.toggleMaximizeWindow()}><span>□</span></button>
+            <button type="button" className="window-close" aria-label="Закрыть" title="Закрыть" onClick={() => void window.kafen!.closeWindow()}><span>×</span></button>
+          </div>}
+        </div>
       </header>
       <nav className="legacy-sidebar" aria-label="Основная навигация">
         <span className="sidebar-caption">МЕНЮ</span>
@@ -348,7 +356,7 @@ export default function App() {
           <div className="quick-stat"><span>Игрок</span><strong>{activeAccount?.name || (authMode === "offline" ? username : "Не авторизован")}</strong></div>
         </aside>
       </section>
-      {desktop && <section style={{margin:"18px auto",maxWidth:1180,padding:"16px 20px",border:"1px solid #8b5cf655",borderRadius:14,background:"#151020"}} aria-live="polite"><div className="eyebrow">ОБНОВЛЕНИЯ KAFEN</div><p style={{margin:"8px 0",color:"#d9c9ee"}}>{updateStatus.event==="checking"?"Проверяем наличие обновлений…":updateStatus.event==="available"?"Доступна новая версия "+(updateStatus.version||"")+".":updateStatus.event==="download-progress"?"Загрузка обновления: "+(updateStatus.percent??0)+"%":updateStatus.event==="downloaded"?"Обновление "+(updateStatus.version||"")+" загружено. Перезапусти KAFEN для установки.":updateStatus.event==="not-available"?"У тебя последняя версия KAFEN.":updateStatus.event==="error"?"Не удалось проверить/загрузить обновление: "+(updateStatus.message||"ошибка"):"KAFEN может проверять обновления и устанавливать их после подтверждения."}</p><div style={{display:"flex",gap:10,flexWrap:"wrap"}}><button className="secondary-action" onClick={()=>void window.kafen!.checkForUpdates().catch(e=>setUpdateStatus({event:"error",message:String(e)}))}>Проверить обновления</button>{updateStatus.event==="available"&&<button className="primary-action" onClick={()=>void window.kafen!.downloadUpdate().catch(e=>setUpdateStatus({event:"error",message:String(e)}))}>Скачать обновление</button>}{updateStatus.event==="downloaded"&&<button className="primary-action" onClick={()=>void window.kafen!.installUpdate()}>Перезапустить и установить</button>}</div></section>}
+      {desktop && <section style={{margin:"18px auto",maxWidth:1180,padding:"16px 20px",border:"1px solid #8b5cf655",borderRadius:14,background:"#151020"}} aria-live="polite"><div className="eyebrow">ОБНОВЛЕНИЯ KAFEN</div><p style={{margin:"8px 0",color:"#d9c9ee"}}>{updateStatus.event==="checking"?"Проверяем наличие обновлений…":updateStatus.event==="available"?"Доступна новая версия "+(updateStatus.version||"")+".":updateStatus.event==="download-progress"?"Загрузка обновления: "+(updateStatus.percent??0)+"%":updateStatus.event==="downloaded"?"Обновление "+(updateStatus.version||"")+" загружено. Перезапусти KAFEN для установки.":updateStatus.event==="not-available"?"У тебя последняя версия KAFEN.":updateStatus.event==="error"?"Проверка обновлений временно недоступна. Ты можешь продолжать пользоваться лаунчером.":"KAFEN может проверять обновления и устанавливать их после подтверждения."}</p><div style={{display:"flex",gap:10,flexWrap:"wrap"}}><button className="secondary-action" onClick={()=>void window.kafen!.checkForUpdates().catch(e=>setUpdateStatus({event:"error",message:String(e)}))}>Проверить обновления</button>{updateStatus.event==="available"&&<button className="primary-action" onClick={()=>void window.kafen!.downloadUpdate().catch(e=>setUpdateStatus({event:"error",message:String(e)}))}>Скачать обновление</button>}{updateStatus.event==="downloaded"&&<button className="primary-action" onClick={()=>void window.kafen!.installUpdate()}>Перезапустить и установить</button>}</div></section>}
       {desktop && <section className="profiles-panel" id="profiles">
         <div className="profiles-heading"><div><span className="eyebrow">УПРАВЛЕНИЕ СБОРКАМИ</span><h2>Профили Minecraft</h2><p>У каждого профиля свои версии, библиотеки, ресурсы и игровые файлы.</p></div><span className="profile-count">{profiles.length}/12</span></div>
         <div className="profile-controls">

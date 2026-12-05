@@ -4,6 +4,15 @@ on:
   push:
     branches: [main]
     tags: ["v0.7.*"]
+    paths:
+      - "src/**"
+      - "electron/**"
+      - "public/**"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.ts"
+      - "tsconfig*.json"
+      - ".github/workflows/desktop-installers.yml"
   workflow_dispatch:
 
 permissions:

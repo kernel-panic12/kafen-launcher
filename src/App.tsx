@@ -10,7 +10,6 @@ type ModFile = { name: string; enabled: boolean; size: number };
 
 export default function App() {
   const [selected, setSelected] = useState<MinecraftVersion | null>(null);
-  const [activeSection, setActiveSection] = useState("home");
   const [legacyModal, setLegacyModal] = useState<"account" | "settings" | "mods" | "profiles" | null>(null);
   const [installed, setInstalled] = useState<string[]>([]);
   const [profiles, setProfiles] = useState<Profile[]>([]);
@@ -101,7 +100,7 @@ export default function App() {
           </button>
           <div className="legacy-toolbar">
             <button title="Информация о Kafen" onClick={() => setLegacyModal("profiles")}>ⓘ</button>
-            <button title="Открыть папку игры" onClick={() => void window.kafen?.openGameLog(profileId)}>▰</button>
+            <button title="Открыть лог игры" onClick={() => void window.kafen?.openGameLog(profileId)}>▰</button>
             <button title="Обновить список версий" onClick={() => window.dispatchEvent(new CustomEvent("kafen-refresh-versions"))}>⟳</button>
             <button title="Настройки" onClick={() => setLegacyModal("settings")}>☰</button>
           </div>
@@ -176,7 +175,7 @@ export default function App() {
             <button className="secondary-action" disabled={!selected || javaBusy || busy} onClick={() => void installJava()}>{javaBusy ? "Устанавливаем Java…" : "Установить подходящую Java"}</button>
             <label className="field-label">Память (ОЗУ): {memoryMb} МБ</label><input type="range" min="1024" max="8192" step="512" value={memoryMb} onChange={e => setMemoryMb(Number(e.target.value))} disabled={!desktop} />
             <label className="field-label">Фильтр версий</label><p className="account-state">В каталоге доступны релизы, снапшоты, Beta и Alpha.</p>
-            {desktop && <><button className="secondary-action" onClick={() => void window.kafen!.checkForUpdates()}>Проверить обновления</button><button className="secondary-action" onClick={() => void window.kafen!.openGameLog(profileId)}>Открыть лог игры</button></>}
+            {desktop && <><button className="secondary-action" onClick={() => void window.kafen!.checkForUpdates()}>Проверить обновления</button><p className="status-line">{updateStatus.event === "available" ? "Доступно обновление " + (updateStatus.version || "") : updateStatus.event === "downloaded" ? "Обновление загружено — перезапусти лаунчер." : updateStatus.event === "error" ? "Проверка обновлений временно недоступна." : updateStatus.event === "not-available" ? "Установлена последняя версия." : "Проверка обновлений Kafen."}</p><button className="secondary-action" onClick={() => void window.kafen!.openGameLog(profileId)}>Открыть лог игры</button></>}
           </div>}
           {legacyModal === "mods" && <div className="legacy-modal-content">
             <p className="account-state">Моды профиля: {profiles.find(p => p.id === profileId)?.name || "Основной"}</p>

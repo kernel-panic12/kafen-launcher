@@ -53,6 +53,25 @@ export default function App() {
     return () => { stopProgress(); stopUpdates(); };
   }, [profileId]);
 
+  useEffect(() => {
+    const sectionIds = ["home", "versions", "profiles", "mods", "account", "settings"];
+    const updateActiveSection = () => {
+      const current = sectionIds
+        .map(id => document.getElementById(id))
+        .filter((element): element is HTMLElement => Boolean(element))
+        .filter(element => element.getBoundingClientRect().top <= 190)
+        .sort((a, b) => b.getBoundingClientRect().top - a.getBoundingClientRect().top)[0];
+      if (current) setActiveSection(current.id);
+    };
+    window.addEventListener("scroll", updateActiveSection, { passive: true });
+    window.addEventListener("hashchange", updateActiveSection);
+    updateActiveSection();
+    return () => {
+      window.removeEventListener("scroll", updateActiveSection);
+      window.removeEventListener("hashchange", updateActiveSection);
+    };
+  }, []);
+
   async function install(version: MinecraftVersion) {
     if (!window.kafen) {
       setError("Установка работает в приложении KAFEN для Windows/Linux. Браузерная версия — только просмотр каталога.");
@@ -245,7 +264,7 @@ export default function App() {
         <a className={activeSection === "profiles" ? "nav-link active" : "nav-link"} href="#profiles" onClick={() => setActiveSection("profiles")}>▣ <span>Сборки</span></a>
         <a className={activeSection === "mods" ? "nav-link active" : "nav-link"} href="#mods" onClick={() => setActiveSection("mods")}>✣ <span>Моды</span></a>
         <a className={activeSection === "account" ? "nav-link active" : "nav-link"} href="#account" onClick={() => setActiveSection("account")}>◉ <span>Аккаунт</span></a>
-        <a className="nav-link" href="#settings" onClick={() => setActiveSection("settings")}>⚙ <span>Настройки</span></a>
+        <a className={activeSection === "settings" ? "nav-link active" : "nav-link"} href="#settings" onClick={() => setActiveSection("settings")}>⚙ <span>Настройки</span></a>
         <div className="sidebar-bottom"><span className="sidebar-caption">KAFEN CLIENT</span><small>{desktop ? "Desktop · Preview" : "Web · Preview"}</small></div>
       </nav>
       <section className="welcome" id="home">

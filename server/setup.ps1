@@ -31,7 +31,9 @@ try {
       "enforce-whitelist=true"
     ) | Set-Content -Path (Join-Path $Root "server.properties")
   }
-  Write-Host "Paper downloaded. Read eula.txt and accept it manually before starting." -ForegroundColor Green
+  New-Item -ItemType Directory -Force -Path (Join-Path $Root "plugins") | Out-Null
+  Write-Host "Paper downloaded. Build the plugin and copy its JAR into server/plugins/." -ForegroundColor Green
+  Write-Host "Read eula.txt and accept it manually before starting." -ForegroundColor Green
   Write-Host "Paper version: $Version build $Build"
 } catch {
   Write-Host "Setup failed: $($_.Exception.Message)" -ForegroundColor Red

@@ -380,3 +380,56 @@ html { scroll-behavior: smooth; }
 @media (max-width: 900px) {
   .home-dashboard { width: 100%; }
 }
+
+
+/* KAFEN frameless desktop chrome */
+.app-titlebar {
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 8px 10px 10px 4px !important;
+  border-bottom: 1px solid #9c67d544 !important;
+  -webkit-app-region: drag;
+  user-select: none;
+}
+.app-titlebar .brand, .app-titlebar .titlebar-actions, .app-titlebar .window-controls,
+.app-titlebar button, .app-titlebar .build-tag { -webkit-app-region: no-drag; }
+.titlebar-center {
+  display:flex; align-items:center; gap:9px; color:#a99ab9;
+  font-size:9px; font-weight:800; letter-spacing:.19em;
+}
+.titlebar-dot { width:7px; height:7px; border-radius:50%; background:#bd80ff; box-shadow:0 0 12px #bd80ff; }
+.titlebar-version { color:#785c91; letter-spacing:.08em; }
+.titlebar-actions { display:flex; align-items:center; gap:12px; }
+.window-controls { display:flex; align-items:center; gap:4px; margin-left:8px; }
+.window-controls button {
+  width:38px; height:30px; border:1px solid transparent; border-radius:7px;
+  color:#e8dafa; background:transparent; cursor:pointer; font-size:17px;
+  display:grid; place-items:center; transition:background .15s ease;
+}
+.window-controls button:hover { background:#ffffff16; border-color:#ffffff20; }
+.window-controls .window-close:hover { background:#d64a69; border-color:#f27d91; color:#fff; }
+.window-controls button span { line-height:1; transform:translateY(-1px); }
+.welcome {
+  position:relative; isolation:isolate; overflow:hidden;
+  background:
+    linear-gradient(90deg,#1b1428f5 0%,#1b1428e8 52%,#1b1428a8 100%),
+    url('/kafen-enderman.svg') right 6% center / auto 118% no-repeat,
+    linear-gradient(110deg,#28183b,#15101f) !important;
+}
+.welcome:after { content:none !important; }
+.home-game-art {
+  background:
+    linear-gradient(90deg,#1a1328f5 0%,#1a1328e0 58%,#1a132880 100%),
+    url('/kafen-enderman.svg') right 3% center / auto 115% no-repeat,
+    linear-gradient(110deg,#27163b,#15101e) !important;
+}
+.home-game-art:after { content:none !important; }
+.home-quick-panel { backdrop-filter:blur(14px); }
+@media(max-width:900px) {
+  .titlebar-center { display:none; }
+  .app-titlebar { min-height:52px; }
+  .window-controls button { width:32px; }
+}

@@ -197,6 +197,7 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
             sender.sendMessage("/kafen arena setspawn <имя> <команда|номер>");
             sender.sendMessage("/kafen arena setbed <имя> <команда>");
             sender.sendMessage("/kafen arena setchest <имя> (смотри на сундук)");
+            sender.sendMessage("/kafen arena setspectator <имя> — точка зрителей");
             sender.sendMessage("/kafen start <имя> (тестовый старт, минимум 2 игрока)");
             sender.sendMessage("/kafen donate — список привилегий");
             sender.sendMessage("/kafen top [kills|wins|games] — таблица лидеров");
@@ -267,6 +268,10 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
             if (target == null || !target.getType().name().endsWith("_BED")) { p.sendMessage("Посмотри на кровать с расстояния до 6 блоков."); return; }
             saveBlock(base + ".beds." + a[3].toLowerCase(Locale.ROOT), target.getLocation());
             p.sendMessage("Кровать команды " + a[3] + " сохранена."); return;
+        }
+        if (action.equals("setspectator")) {
+            saveLocation(base + ".spectator", p.getLocation());
+            p.sendMessage("Точка зрителей сохранена."); return;
         }
         if (action.equals("setchest")) {
             Block target = p.getTargetBlockExact(6);

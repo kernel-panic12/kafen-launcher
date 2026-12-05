@@ -25,6 +25,9 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
     private static final String MENU_TITLE = ChatColor.DARK_PURPLE + "KAFEN NETWORK";
     private final Random random = new Random();
     private final Map<UUID, String> rankPrefixCache = new ConcurrentHashMap<>();
+    private final Map<String, BukkitTask> generatorTasks = new HashMap<>();
+    private static final String SHOP_TITLE = ChatColor.DARK_PURPLE + "KAFEN BedWars — магазин";
+    private static final String UPGRADE_TITLE = ChatColor.DARK_PURPLE + "KAFEN BedWars — улучшения";
 
     @Override public void onEnable() {
         saveDefaultConfig();
@@ -34,6 +37,8 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
     }
 
     @Override public void onDisable() {
+        for (BukkitTask task : generatorTasks.values()) task.cancel();
+        generatorTasks.clear();
         for (Match match : new ArrayList<>(matches.values())) finish(match, null, "Сервер перезапускается.");
     }
 
@@ -144,6 +149,8 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
         if ("Главное лобби".equals(name)) { event.setCancelled(true); sendLobby(event.getPlayer()); }
     }
     @EventHandler public void onMenu(InventoryClickEvent event) {
+        if (SHOP_TITLE.equals(event.getView().getTitle())) { handleShopClick(event); return; }
+        if (UPGRADE_TITLE.equals(event.getView().getTitle())) { handleUpgradeClick(event); return; }
         if (!MENU_TITLE.equals(event.getView().getTitle())) return;
         event.setCancelled(true);
         if (!(event.getWhoClicked() instanceof Player player) || event.getCurrentItem() == null) return;
@@ -202,6 +209,7 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
             sender.sendMessage("/kafen donate — список привилегий");
             sender.sendMessage("/kafen top [kills|wins|games] — таблица лидеров");
             sender.sendMessage("/kafen spectate <арена> — стать зрителем матча");
+            sender.sendMessage("/kafen shop — магазин BedWars | /kafen upgrade — улучшения команды");
             sender.sendMessage("/kafen rank [set <ник> <vip|premium|elite|none>]");
             return true;
         }
@@ -233,6 +241,8 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
                 } else p.sendMessage("/kafen rank | /kafen rank set <ник> <vip|premium|elite|none>");
             }
             case "top" -> showLeaderboard(p, args.length > 1 ? args[1] : "kills");
+            case "shop" -> openShop(p);
+            case "upgrade" -> openUpgrades(p);
             case "spectate" -> { if (args.length >= 2) spectate(p, args[1]); else p.sendMessage("/kafen spectate <арена>"); }
             case "lobby" -> { if (playerArena.containsKey(p.getUniqueId())) eliminate(p, "покинул матч."); else sendLobby(p); }
             case "setlobby" -> { if (admin(p)) { saveLocation("lobby", p.getLocation()); p.sendMessage("Лобби сохранено."); } }
@@ -268,6 +278,11 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
             if (target == null || !target.getType().name().endsWith("_BED")) { p.sendMessage("Посмотри на кровать с расстояния до 6 блоков."); return; }
             saveBlock(base + ".beds." + a[3].toLowerCase(Locale.ROOT), target.getLocation());
             p.sendMessage("Кровать команды " + a[3] + " сохранена."); return;
+        }
+        if (action.equals("setgenerator")) {
+            if (a.length < 4) { p.sendMessage("/kafen arena setgenerator <имя> <команда>"); return; }
+            saveLocation(base + ".generators." + a[3].toLowerCase(Locale.ROOT), p.getLocation());
+            p.sendMessage("Генератор железа команды " + a[3] + " сохранён."); return;
         }
         if (action.equals("setspectator")) {
             saveLocation(base + ".spectator", p.getLocation());
@@ -362,7 +377,97 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
             }
             refillChests(id);
         }
-        m.running=true; broadcast(m, mode.equals("bedwars") ? "BedWars начался!" : "SkyWars начался!");
+        m.running=true;
+        if (mode.equals("bedwars")) startGenerators(m);
+        broadcast(m, mode.equals("bedwars") ? "BedWars начался! Генераторы активированы." : "SkyWars начался!");
+    }
+
+
+    private void startGenerators(Match match) {
+        String path = "arenas." + match.id + ".generators";
+        ConfigurationSection section = getConfig().getConfigurationSection(path);
+        if (section == null || section.getKeys(false).isEmpty()) {
+            broadcast(match, "Генераторы не настроены. Админ: /kafen arena setgenerator " + match.id + " <команда>");
+            return;
+        }
+        int interval = Math.max(2, getConfig().getInt("settings.generator-interval-seconds", 4));
+        BukkitTask task = Bukkit.getScheduler().runTaskTimer(this, () -> {
+            if (!match.running || !matches.containsKey(match.id)) return;
+            for (String team : section.getKeys(false)) {
+                Location loc = readLocation(path + "." + team);
+                if (loc == null || loc.getWorld() == null) continue;
+                loc.getWorld().dropItemNaturally(loc, new ItemStack(Material.IRON_INGOT, 1));
+                if (match.teamUpgrades.getOrDefault(team, 0) >= 1 && random.nextBoolean())
+                    loc.getWorld().dropItemNaturally(loc, new ItemStack(Material.GOLD_INGOT, 1));
+            }
+        }, 20L, interval * 20L);
+        generatorTasks.put(match.id, task);
+    }
+
+    private boolean spend(Player player, Material material, int amount) {
+        if (player.getInventory().containsAtLeast(new ItemStack(material), amount)) {
+            player.getInventory().removeItem(new ItemStack(material, amount));
+            return true;
+        }
+        player.sendMessage(ChatColor.RED + "Не хватает ресурсов: " + amount + " " + material.name());
+        return false;
+    }
+
+    private void openShop(Player player) {
+        String id = playerArena.get(player.getUniqueId());
+        Match match = id == null ? null : matches.get(id);
+        if (match == null || !match.running || !match.mode.equals("bedwars")) {
+            player.sendMessage(ChatColor.RED + "Магазин доступен только во время матча BedWars."); return;
+        }
+        Inventory inv = Bukkit.createInventory(null, 27, SHOP_TITLE);
+        inv.setItem(10, item(Material.WHITE_WOOL, "16 шерсти", "Цена: 4 железа"));
+        inv.setItem(12, item(Material.STONE_SWORD, "Каменный меч", "Цена: 8 железа"));
+        inv.setItem(14, item(Material.CHAINMAIL_CHESTPLATE, "Кольчужная броня", "Цена: 24 железа"));
+        inv.setItem(16, item(Material.GOLDEN_APPLE, "Золотое яблоко", "Цена: 4 золота"));
+        inv.setItem(22, item(Material.BARRIER, "Закрыть"));
+        player.openInventory(inv);
+    }
+
+    private void handleShopClick(InventoryClickEvent event) {
+        event.setCancelled(true);
+        if (!(event.getWhoClicked() instanceof Player p) || event.getCurrentItem() == null) return;
+        switch (event.getCurrentItem().getType()) {
+            case WHITE_WOOL -> { if (spend(p, Material.IRON_INGOT, 4)) p.getInventory().addItem(new ItemStack(Material.WHITE_WOOL, 16)); }
+            case STONE_SWORD -> { if (spend(p, Material.IRON_INGOT, 8)) p.getInventory().addItem(new ItemStack(Material.STONE_SWORD)); }
+            case CHAINMAIL_CHESTPLATE -> { if (spend(p, Material.IRON_INGOT, 24)) p.getInventory().addItem(new ItemStack(Material.CHAINMAIL_CHESTPLATE)); }
+            case GOLDEN_APPLE -> { if (spend(p, Material.GOLD_INGOT, 4)) p.getInventory().addItem(new ItemStack(Material.GOLDEN_APPLE)); }
+            default -> { }
+        }
+    }
+
+    private void openUpgrades(Player player) {
+        String id = playerArena.get(player.getUniqueId());
+        Match match = id == null ? null : matches.get(id);
+        if (match == null || !match.running || !match.mode.equals("bedwars")) {
+            player.sendMessage(ChatColor.RED + "Улучшения доступны только во время матча BedWars."); return;
+        }
+        String team = playerTeam.get(player.getUniqueId());
+        Inventory inv = Bukkit.createInventory(null, 27, UPGRADE_TITLE);
+        int level = match.teamUpgrades.getOrDefault(team, 0);
+        inv.setItem(13, item(Material.GOLD_INGOT, "Улучшить генератор", "Текущий уровень: " + level, "Цена: 8 золота", "Уровень I добавляет золото"));
+        player.openInventory(inv);
+    }
+
+    private void handleUpgradeClick(InventoryClickEvent event) {
+        event.setCancelled(true);
+        if (!(event.getWhoClicked() instanceof Player p) || event.getCurrentItem() == null) return;
+        String id = playerArena.get(p.getUniqueId());
+        Match match = id == null ? null : matches.get(id);
+        if (match == null || !match.running) return;
+        String team = playerTeam.get(p.getUniqueId());
+        if (team == null || match.teamUpgrades.getOrDefault(team, 0) >= 1) {
+            p.sendMessage(ChatColor.YELLOW + "Улучшение уже куплено или команда не найдена."); return;
+        }
+        if (spend(p, Material.GOLD_INGOT, 8)) {
+            match.teamUpgrades.put(team, 1);
+            broadcast(match, "Команда " + team + " улучшила генератор до уровня I.");
+            p.closeInventory();
+        }
     }
 
     private void refillChests(String id) {
@@ -458,12 +563,14 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
             if (spectator != null) sendLobby(spectator);
         }
         m.spectators.clear();
+        BukkitTask generator = generatorTasks.remove(m.id);
+        if (generator != null) generator.cancel();
         if (m.countdownTask != null) { m.countdownTask.cancel(); m.countdownTask = null; }
         m.players.clear();m.running=false;m.beds.clear();m.team.clear();matches.remove(m.id);
     }
     private void broadcast(Match m,String msg){ for(UUID u:m.players){Player p=Bukkit.getPlayer(u);if(p!=null)p.sendMessage(ChatColor.LIGHT_PURPLE+"KAFEN » "+ChatColor.GRAY+msg);} }
     private static final class Match {
-        final String id,mode; final Set<UUID> players=new LinkedHashSet<>(); final Set<UUID> spectators=new LinkedHashSet<>(); final Map<String,Boolean>beds=new HashMap<>(); final Map<UUID,String>team=new HashMap<>(); BukkitTask countdownTask; boolean running;
+        final String id,mode; final Set<UUID> players=new LinkedHashSet<>(); final Set<UUID> spectators=new LinkedHashSet<>(); final Map<String,Boolean>beds=new HashMap<>(); final Map<UUID,String>team=new HashMap<>(); final Map<String,Integer> teamUpgrades=new HashMap<>(); BukkitTask countdownTask; boolean running;
         Match(String id,String mode){this.id=id;this.mode=mode;}
     }
     private static final class ConfigurationSectionView {

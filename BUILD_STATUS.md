@@ -45,6 +45,10 @@
 - Web/type-check build завершился успешно: run [47466790323](https://github.com/kernel-panic12/kafen-launcher/actions/runs/47466790323).
 - Артефакты Windows и Linux созданы; CI подтверждает упаковку на runners GitHub, но не заменяет проверку запуска Minecraft на каждом целевом компьютере.
 
+- Последняя полная desktop-сборка коммита `9d03dd2` прошла успешно для Windows и Linux: [run 47468698496](https://github.com/kernel-panic12/kafen-launcher/actions/runs/47468698496). Windows installer проверен как PE/NSIS EXE; размер около 83 МБ.
+- Последняя web/type-check сборка коммита `9d03dd2` прошла успешно: [run 47468698547](https://github.com/kernel-panic12/kafen-launcher/actions/runs/47468698547).
+- Публикация preview-релиза `v0.7.0` автоматизирована; текущий workflow run [47469044346](https://github.com/kernel-panic12/kafen-launcher/actions/runs/47469044346) собирает установщики и после успешной упаковки публикует GitHub Release.
+
 ## Linux notes
 
 - Цели упаковки: AppImage и DEB.

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import MinecraftVersionPicker from "./components/MinecraftVersionPicker";
 import type { MinecraftVersion } from "./services/minecraftVersions";
 
@@ -41,6 +41,7 @@ export default function App() {
   const [loginBusy, setLoginBusy] = useState(false);
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus>({ event: "idle" });
   const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const microsoftPollTimer = useRef<number | null>(null);
   const desktop = Boolean(window.kafen);
 
   async function refreshInstalled() {
@@ -67,7 +68,7 @@ export default function App() {
     });
     const stopProgress = window.kafen.onProgress(setProgress);
     const stopUpdates = window.kafen.onUpdateStatus(setUpdateStatus);
-    return () => { active = false; stopProgress(); stopUpdates(); };
+    return () => { active = false; stopProgress(); stopUpdates(); if (microsoftPollTimer.current !== null) window.clearTimeout(microsoftPollTimer.current); };
   }, []);
 
   useEffect(() => {
@@ -180,23 +181,19 @@ export default function App() {
     setError("");
     setLoginCode("");
     setLoginMessage("Запрашиваем код у Microsoft…");
-    let cancelled = false;
+    if (microsoftPollTimer.current !== null) window.clearTimeout(microsoftPollTimer.current);
     try {
       const info = await window.kafen.startMicrosoftLogin(clientId);
       setLoginCode(info.userCode);
       setLoginMessage(info.message || "Подтверди вход в открывшемся окне.");
       const poll = async () => {
-        if (cancelled) return;
         try {
           const result = await window.kafen!.pollMicrosoftLogin();
           if (result.status === "pending") {
-            if (result.interval) {
-              window.setTimeout(poll, result.interval * 1000);
-            } else {
-              window.setTimeout(poll, info.interval * 1000);
-            }
+            microsoftPollTimer.current = window.setTimeout(poll, (result.interval || info.interval) * 1000);
             return;
           }
+          microsoftPollTimer.current = null;
           if (result.status === "complete" && result.account) {
             setAccount(result.account);
             setAuthMode("microsoft");
@@ -208,16 +205,17 @@ export default function App() {
           setLoginMessage(result.message || "Вход не завершён. Попробуй ещё раз.");
           setLoginBusy(false);
         } catch (e) {
+          microsoftPollTimer.current = null;
           setError(e instanceof Error ? e.message : String(e));
           setLoginBusy(false);
         }
       };
-      window.setTimeout(poll, info.interval * 1000);
+      microsoftPollTimer.current = window.setTimeout(poll, info.interval * 1000);
     } catch (e) {
+      microsoftPollTimer.current = null;
       setError(e instanceof Error ? e.message : String(e));
       setLoginBusy(false);
     }
-    return () => { cancelled = true; };
   }
 
   async function logoutMicrosoft() {

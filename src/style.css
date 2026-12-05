@@ -94,3 +94,98 @@ footer{order:7;padding:8px 0 0;color:#766987;font-size:11px;text-align:center}
 footer{grid-column:2;grid-row:auto}
 @media(max-width:900px){.app-shell{grid-template-columns:1fr;padding:12px;gap:12px}.topbar,.legacy-sidebar,.welcome,.profiles-panel,.mods-panel,.workspace,footer,.app-shell>section[aria-live]{grid-column:1;grid-row:auto}.legacy-sidebar{position:static;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:8px}.sidebar-caption,.sidebar-bottom{display:none}.nav-link{justify-content:center;padding:10px 6px;font-size:11px}.nav-link span{display:inline}.welcome{padding:20px}.workspace{grid-template-columns:1fr}.selection-card{position:static}}
 @media(max-width:520px){.app-shell{padding:9px}.legacy-sidebar{grid-template-columns:repeat(3,minmax(0,1fr))}.nav-link{gap:6px;font-size:10px}.nav-link> :first-child{width:auto}.welcome h1{font-size:30px}.workspace{min-width:0}}
+
+
+/* KAFEN 0.8 UI pass — classic Minecraft launcher composition */
+@media (min-width: 901px) {
+  .app-shell {
+    width: min(1600px, 100%);
+    min-height: 100vh;
+    padding: 18px 24px 24px;
+    grid-template-columns: 196px minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto auto;
+    gap: 14px 18px;
+  }
+  .topbar { padding: 0 2px 12px; }
+  .legacy-sidebar {
+    grid-row: 2 / 10;
+    min-height: calc(100vh - 82px);
+    border-radius: 10px;
+    padding: 13px 10px;
+    background: linear-gradient(180deg, #17131f 0%, #100e17 100%);
+  }
+  .welcome {
+    min-height: 228px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 30px 36px;
+    border-radius: 12px;
+    border: 1px solid #704b9c88;
+    background:
+      radial-gradient(ellipse at 82% 48%, #9b58df55 0, transparent 32%),
+      linear-gradient(110deg, #241633 0%, #191323 52%, #241632 100%);
+    box-shadow: inset 0 1px #ffffff12, 0 12px 32px #0004;
+  }
+  .welcome:after {
+    content: "K";
+    right: 7%;
+    color: #e6d3ff0b;
+    text-shadow: 0 0 55px #a76ce322;
+    font-size: 245px;
+  }
+  .welcome h1 { font-size: clamp(34px, 3.2vw, 48px); }
+  .welcome .intro { max-width: 610px; font-size: 13px; }
+  .workspace {
+    grid-template-columns: minmax(0, 1.25fr) 350px;
+    gap: 16px;
+  }
+  .selection-card {
+    border: 1px solid #69488d;
+    background: linear-gradient(160deg, #21172f 0%, #121019 82%);
+    box-shadow: 0 12px 32px #0004;
+  }
+  .profiles-panel, .mods-panel {
+    border-radius: 12px;
+    background: linear-gradient(145deg, #171320, #100e17);
+  }
+}
+.legacy-sidebar { border-color: #3a2b4c; }
+.nav-link { min-height: 42px; }
+.nav-link.active {
+  background: linear-gradient(90deg, #684092, #3c2853);
+  border-color: #9568bd;
+  box-shadow: inset 3px 0 #d2a8ff, 0 4px 16px #0003;
+}
+.workspace > section:first-child {
+  border-radius: 12px !important;
+  border-color: #49345f !important;
+  background: linear-gradient(155deg, #171220, #100d17) !important;
+  box-shadow: 0 12px 30px #0003;
+}
+.workspace > section:first-child h2 {
+  font-family: 'Space Grotesk', sans-serif;
+  letter-spacing: -.025em;
+}
+.workspace > section:first-child article {
+  transition: border-color .16s ease, background .16s ease, transform .16s ease;
+}
+.workspace > section:first-child article:hover {
+  border-color: #8d61bd !important;
+  background: #21172f !important;
+}
+.selection-card .primary-action {
+  min-height: 48px;
+  font-size: 14px;
+  letter-spacing: .02em;
+  background: linear-gradient(100deg, #7844bd, #a45cdb);
+  box-shadow: 0 8px 26px #8e4bc744, inset 0 1px #ffffff40;
+}
+.selection-card .secondary-action {
+  min-height: 38px;
+}
+.build-tag { border-radius: 8px; }
+@media (max-width: 900px) {
+  .app-shell { width: 100%; }
+  .legacy-sidebar { border-radius: 10px; }
+}

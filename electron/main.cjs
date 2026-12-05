@@ -292,17 +292,32 @@ async function launchVersion({versionId,username,javaPath,profileId="default",me
   if(actualMajor&&actualMajor<requiredMajor)throw new Error("Для Minecraft "+versionId+" нужна Java "+requiredMajor+". Автоматически установленная Java "+actualMajor+" не подходит.");
  }
  const logsDir=path.join(game,"logs");await fsp.mkdir(logsDir,{recursive:true});
- const logStream=fs.createWriteStream(path.join(logsDir,"kafen-latest.log"),{flags:"w"});
- const child=spawn(java,args,{cwd:game,windowsHide:true,stdio:["ignore",logStream,logStream]});
+ const logFile=path.join(logsDir,"kafen-latest.log");
+ const logStream=fs.createWriteStream(logFile,{flags:"w"});
+ const child=spawn(java,args,{cwd:game,windowsHide:true,stdio:["ignore","pipe","pipe"]});
  runningGame=child;
- child.on("exit",()=>{logStream.end();if(runningGame===child)runningGame=null});
- child.on("error",()=>{logStream.end();if(runningGame===child)runningGame=null});
+ child.stdout.pipe(logStream,{end:false});
+ child.stderr.pipe(logStream,{end:false});
+ child.on("close",(code,signal)=>{
+  logStream.write("\n[KAFEN] Minecraft завершился: code="+code+", signal="+(signal||"none")+"\n");
+  logStream.end();
+  if(runningGame===child)runningGame=null;
+ });
+ child.on("error",error=>{
+  logStream.write("\n[KAFEN] Ошибка запуска Java: "+String(error.message||error)+"\n");
+  logStream.end();
+  if(runningGame===child)runningGame=null;
+ });
+ await new Promise((resolve,reject)=>{
+  child.once("spawn",resolve);
+  child.once("error",reject);
+ });
  return{started:true,versionId,username:name};
 }
 
 function requiredJavaMajor(meta,versionId){
  if(Number(meta?.javaVersion?.major)>0)return Number(meta.javaVersion.major);
- const m=String(versionId).match(/^(\\d+)\\.(\\d+)(?:\\.(\\d+))?/);
+ const m=String(versionId).match(/^(\d+)\.(\d+)(?:\.(\d+))?/);
  if(!m)return 17;
  const major=Number(m[1]),minor=Number(m[2]),patch=Number(m[3]||0);
  if(major===1&&minor>=20&&patch>=5)return 21;
@@ -356,7 +371,47 @@ async function installJavaForVersion(versionId){
  sendProgress({versionId,phase:"java",percent:100,message:"Java "+major+" готова к запуску."});
  return{path:executable,major,installed:true};
 }
+
+const SETTINGS_FILE="launcher-settings.json";
+async function readLauncherSettings(){
+ const file=path.join(app.getPath("userData"),SETTINGS_FILE);
+ try{
+  const value=JSON.parse(await fsp.readFile(file,"utf8"));
+  return {
+   username:String(value.username||"KafenPlayer").replace(/[^a-zA-Z0-9_]/g,"").slice(0,16)||"KafenPlayer",
+   javaPath:typeof value.javaPath==="string"?value.javaPath.slice(0,1024):"",
+   memoryMb:Number.isInteger(value.memoryMb)&&value.memoryMb>=1024&&value.memoryMb<=8192?value.memoryMb:4096,
+   clientId:typeof value.clientId==="string"&&/^[0-9a-f-]{36}$/i.test(value.clientId)?value.clientId:"",
+   loaderType:["fabric","forge","quilt"].includes(value.loaderType)?value.loaderType:"fabric"
+  };
+ }catch{return{username:"KafenPlayer",javaPath:"",memoryMb:4096,clientId:"",loaderType:"fabric"}}
+}
+async function writeLauncherSettings(value){
+ const settings={
+  username:String(value?.username||"KafenPlayer").replace(/[^a-zA-Z0-9_]/g,"").slice(0,16)||"KafenPlayer",
+  javaPath:typeof value?.javaPath==="string"?value.javaPath.slice(0,1024):"",
+  memoryMb:Number.isInteger(value?.memoryMb)&&value.memoryMb>=1024&&value.memoryMb<=8192?value.memoryMb:4096,
+  clientId:typeof value?.clientId==="string"&&/^[0-9a-f-]{36}$/i.test(value.clientId)?value.clientId:"",
+  loaderType:["fabric","forge","quilt"].includes(value?.loaderType)?value.loaderType:"fabric"
+ };
+ const file=path.join(app.getPath("userData"),SETTINGS_FILE),tmp=file+"."+process.pid+".tmp";
+ await fsp.mkdir(path.dirname(file),{recursive:true});
+ await fsp.writeFile(tmp,JSON.stringify(settings,null,2),{mode:0o600});
+ await fsp.rename(tmp,file);
+ return settings;
+}
+
 function createWindow(){mainWindow=new BrowserWindow({width:1200,height:820,minWidth:850,minHeight:620,backgroundColor:"#080610",webPreferences:{preload:path.join(__dirname,"preload.cjs"),contextIsolation:true,nodeIntegration:false,sandbox:true}});const u=process.env.VITE_DEV_SERVER_URL;if(u)mainWindow.loadURL(u);else mainWindow.loadFile(path.join(__dirname,"..","dist","index.html"))}
+ipcMain.handle("settings:get",()=>readLauncherSettings());
+ipcMain.handle("settings:save",(_e,value)=>writeLauncherSettings(value));
+ipcMain.handle("logs:open",async()=>{
+ const file=path.join(profileGameDir("default"),"logs","kafen-latest.log");
+ await fsp.mkdir(path.dirname(file),{recursive:true});
+ try{await fsp.access(file)}catch{await fsp.writeFile(file,"KAFEN Launcher — журнал Minecraft.\n")}
+ const error=await shell.openPath(file);
+ if(error)throw new Error("Не удалось открыть журнал: "+error);
+ return{ok:true};
+});
 ipcMain.handle("update:check",async()=>{if(!app.isPackaged)throw new Error("Проверка обновлений доступна в установленной версии KAFEN.");if(!updaterSupported())throw new Error("Автообновление Linux доступно в AppImage. Для DEB установи новую версию вручную.");return autoUpdater.checkForUpdates()});
 ipcMain.handle("update:download",async()=>{if(!app.isPackaged)throw new Error("Скачивание обновления доступно в установленной версии KAFEN.");if(!updaterSupported())throw new Error("Автообновление Linux доступно в AppImage. Для DEB установи новую версию вручную.");return autoUpdater.downloadUpdate()});
 ipcMain.handle("update:install",()=>{if(!app.isPackaged)throw new Error("Установка обновления доступна в установленной версии KAFEN.");autoUpdater.quitAndInstall(false,true);return{ok:true}});

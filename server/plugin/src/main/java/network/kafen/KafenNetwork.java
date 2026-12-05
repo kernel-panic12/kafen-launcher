@@ -234,7 +234,7 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
             }
             case "top" -> showLeaderboard(p, args.length > 1 ? args[1] : "kills");
             case "spectate" -> { if (args.length >= 2) spectate(p, args[1]); else p.sendMessage("/kafen spectate <арена>"); }
-            case "lobby" -> sendLobby(p);
+            case "lobby" -> { if (playerArena.containsKey(p.getUniqueId())) eliminate(p, "покинул матч."); else sendLobby(p); }
             case "setlobby" -> { if (admin(p)) { saveLocation("lobby", p.getLocation()); p.sendMessage("Лобби сохранено."); } }
             case "join" -> { if (args.length >= 2) joinArena(p, args[1]); else p.sendMessage("/kafen join <арена>"); }
             case "start" -> { if (admin(p) && args.length >= 2) beginCountdown(args[1]); }
@@ -343,6 +343,7 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
         if (mode.equals("bedwars")) {
             List<String> teams = config.keys("beds");
             if (teams.size() < 2) { broadcast(m, "Для BedWars настрой минимум 2 кровати команд."); return; }
+            for (String team : teams) if (config.location("spawns." + team) == null) { broadcast(m, "Не настроена точка появления команды " + team + "."); return; }
             Collections.shuffle(teams);
             for (int i=0;i<teams.size();i++) m.beds.put(teams.get(i), true);
             int i=0;
@@ -353,6 +354,7 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
                 p.sendMessage(ChatColor.GREEN+"BedWars: команда "+team);
             }
         } else {
+            for (String spawn : spawns) if (config.location("spawns." + spawn) == null) { broadcast(m, "Не найдена точка появления " + spawn + "."); return; }
             Collections.shuffle(spawns); int i=0;
             for (UUID uuid : m.players) {
                 Player p=Bukkit.getPlayer(uuid); if (p==null) continue;

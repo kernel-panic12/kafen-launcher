@@ -14,5 +14,6 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+if not exist plugins mkdir plugins
 java -Xms2G -Xmx4G -jar paper.jar --nogui
 pause

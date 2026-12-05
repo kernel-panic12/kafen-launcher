@@ -417,7 +417,7 @@ function createWindow(){
  mainWindow=new BrowserWindow({
   width:1360,height:860,minWidth:980,minHeight:680,
   backgroundColor:"#0b0812",frame:false,autoHideMenuBar:true,
-  title:"KAFEN Launcher",
+  title:"Kafen Launcher",
   icon:path.join(__dirname,"..","build","icon.ico"),
   webPreferences:{preload:path.join(__dirname,"preload.cjs"),contextIsolation:true,nodeIntegration:false,sandbox:true}
  });

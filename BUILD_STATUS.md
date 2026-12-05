@@ -30,13 +30,14 @@
 - Для предыдущего коммита интерфейса 0.7.0 обе сборки завершились успешно:
   - Desktop installers: run [47465458987](https://github.com/kernel-panic12/kafen-launcher/actions/runs/47465458987).
   - Web build: run [47465458956](https://github.com/kernel-panic12/kafen-launcher/actions/runs/47465458956).
-- Для коммита с автоматической установкой Java web/type-check build завершился успешно: run [47466790323](https://github.com/kernel-panic12/kafen-launcher/actions/runs/47466790323).
-- Desktop installer run для последнего набора изменений проверяется отдельно; успешный CI packaging ещё не означает, что Minecraft уже протестирован на каждом целевом компьютере.
+- Для коммита с автоматической установкой Java обе платформы собраны успешно: desktop installers run [47466790291](https://github.com/kernel-panic12/kafen-launcher/actions/runs/47466790291) (Windows и Linux).
+- Web/type-check build завершился успешно: run [47466790323](https://github.com/kernel-panic12/kafen-launcher/actions/runs/47466790323).
+- Артефакты Windows и Linux созданы; CI подтверждает упаковку на runners GitHub, но не заменяет проверку запуска Minecraft на каждом целевом компьютере.
 
 ## Linux notes
 
 - Цели упаковки: AppImage и DEB.
-- Для автоматической установки Java Linux-архив распаковывается системной утилитой `tar`.
+- Для автоматической установки Java Linux-архив распаковывается системной утилитой `tar`; Windows использует ZIP-распаковку.
 - Microsoft refresh-token storage требует GNOME Keyring или KWallet. Если защищённое хранилище недоступно, KAFEN отказывается сохранять refresh token в plaintext.
 - Совместимость AppImage/DEB и запуск игры требуют ручной проверки на конкретных дистрибутивах.
 

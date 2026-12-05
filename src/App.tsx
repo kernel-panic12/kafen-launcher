@@ -253,6 +253,26 @@ export default function App() {
         <h1>Выбери свою <em>версию.</em></h1>
         <p className="intro">Официальный каталог Minecraft Java Edition: от релизов 1.0 до актуальных версий, включая снапшоты и старые Beta/Alpha.</p>
       </section>
+      <section className="home-dashboard" aria-label="Быстрый запуск Minecraft">
+        <div className="home-game-art">
+          <span className="eyebrow">MINECRAFT JAVA EDITION</span>
+          <h2>{selected ? selected.id : "Твой мир начинается здесь"}</h2>
+          <p>{selected ? (isInstalled ? "Версия готова к запуску." : "Версия выбрана — установи её, чтобы начать игру.") : "Выбери сборку, настрой профиль и запускай игру в один клик."}</p>
+          <div className="home-game-actions">
+            <button className="primary-action home-play" disabled={!desktop || !selected || !isInstalled || busy} onClick={() => void launch()}>{busy ? "Подожди…" : "▶  ИГРАТЬ"}</button>
+            <a className="secondary-action home-catalog" href="#versions" onClick={() => setActiveSection("versions")}>Выбрать версию</a>
+          </div>
+        </div>
+        <aside className="home-quick-panel">
+          <div className="quick-profile">
+            <span className="quick-avatar">K</span>
+            <div><small>АКТИВНЫЙ ПРОФИЛЬ</small><strong>{profiles.find(p => p.id === profileId)?.name || "Основной профиль"}</strong></div>
+          </div>
+          <div className="quick-stat"><span>Версия</span><strong>{selected?.id || "Не выбрана"}</strong></div>
+          <div className="quick-stat"><span>Состояние</span><strong>{selected ? (isInstalled ? "Установлена" : "Не установлена") : "Ожидает выбора"}</strong></div>
+          <div className="quick-stat"><span>Игрок</span><strong>{account?.name || username || "Не задан"}</strong></div>
+        </aside>
+      </section>
       {desktop && <section style={{margin:"18px auto",maxWidth:1180,padding:"16px 20px",border:"1px solid #8b5cf655",borderRadius:14,background:"#151020"}} aria-live="polite"><div className="eyebrow">ОБНОВЛЕНИЯ KAFEN</div><p style={{margin:"8px 0",color:"#d9c9ee"}}>{updateStatus.event==="checking"?"Проверяем наличие обновлений…":updateStatus.event==="available"?"Доступна новая версия "+(updateStatus.version||"")+".":updateStatus.event==="download-progress"?"Загрузка обновления: "+(updateStatus.percent??0)+"%":updateStatus.event==="downloaded"?"Обновление "+(updateStatus.version||"")+" загружено. Перезапусти KAFEN для установки.":updateStatus.event==="not-available"?"У тебя последняя версия KAFEN.":updateStatus.event==="error"?"Не удалось проверить/загрузить обновление: "+(updateStatus.message||"ошибка"):"KAFEN может проверять обновления и устанавливать их после подтверждения."}</p><div style={{display:"flex",gap:10,flexWrap:"wrap"}}><button className="secondary-action" onClick={()=>void window.kafen!.checkForUpdates().catch(e=>setUpdateStatus({event:"error",message:String(e)}))}>Проверить обновления</button>{updateStatus.event==="available"&&<button className="primary-action" onClick={()=>void window.kafen!.downloadUpdate().catch(e=>setUpdateStatus({event:"error",message:String(e)}))}>Скачать обновление</button>}{updateStatus.event==="downloaded"&&<button className="primary-action" onClick={()=>void window.kafen!.installUpdate()}>Перезапустить и установить</button>}</div></section>}
       {desktop && <section className="profiles-panel" id="profiles">
         <div className="profiles-heading"><div><span className="eyebrow">УПРАВЛЕНИЕ СБОРКАМИ</span><h2>Профили Minecraft</h2><p>У каждого профиля свои версии, библиотеки, ресурсы и игровые файлы.</p></div><span className="profile-count">{profiles.length}/12</span></div>

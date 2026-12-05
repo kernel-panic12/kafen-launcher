@@ -1,6 +1,7 @@
 package network.kafen;
 
 import org.bukkit.*;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.block.Block;
 import org.bukkit.block.Chest;
 import org.bukkit.command.*;

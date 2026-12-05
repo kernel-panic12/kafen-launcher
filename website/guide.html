@@ -4,15 +4,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#090711">
-<meta name="description" content="Инструкция по скачиванию и установке KAFEN Launcher 0.5.0 для Windows 10 и 11. Возможности KAFEN Launcher 0.5.0 Preview, ограничения и ответы на вопросы.">
+<meta name="description" content="Инструкция по скачиванию и установке KAFEN Launcher 0.7.0 для Windows 10 и 11. Возможности KAFEN Launcher 0.7.0 Preview, ограничения и ответы на вопросы.">
 <meta name="robots" content="index,follow">
 <link rel="canonical" href="https://kafen-launcher.vercel.app/guide.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="KAFEN Launcher">
 <meta property="og:title" content="Как скачать и установить KAFEN Launcher">
-<meta property="og:description" content="Инструкция по тестовой сборке KAFEN Launcher 0.5.0 для Windows.">
+<meta property="og:description" content="Инструкция по тестовой сборке KAFEN Launcher 0.7.0 для Windows.">
 <meta property="og:url" content="https://kafen-launcher.vercel.app/guide.html">
-<title>Как скачать и установить KAFEN Launcher 0.5.0 — инструкция</title>
+<title>Как скачать и установить KAFEN Launcher 0.7.0 — инструкция</title>
 <link rel="stylesheet" href="style.css">
 <style>
 .guide-hero{padding:76px 9% 42px;background:linear-gradient(110deg,#171022,#0c0914)}
@@ -33,16 +33,16 @@
 <section class="guide-hero">
 <div class="overline">HELP CENTER · WINDOWS / LINUX</div>
 <h1 style="font:800 clamp(30px,5vw,48px)/1.2 Orbitron;margin:18px 0">Установка <em style="color:#c28aff">KAFEN Launcher</em></h1>
-<p style="max-width:700px;color:#b1a6bd;line-height:1.9;font-size:14px">Краткая инструкция для тестовой версии 0.5.0 на Windows 10/11 и Linux.</p>
+<p style="max-width:700px;color:#b1a6bd;line-height:1.9;font-size:14px">Краткая инструкция для тестовой версии 0.7.0 на Windows 10/11 и Linux.</p>
 </section>
 <article class="guide-content">
-<div class="notice"><strong>Важно: это ранняя тестовая сборка.</strong><p>Полноценная проверка Microsoft/Xbox/Minecraft-авторизации и запуска игры на чистых системах ещё продолжается. Возможны ошибки. Перед тестированием сохрани резервную копию важных игровых данных.</p></div>
+<div class="notice"><strong>Важно: это ранняя тестовая сборка.</strong><p>Сборка проходит автоматическую проверку и упаковку для Windows/Linux, но практический запуск на разных компьютерах ещё требует тестирования. Для Microsoft-входа нужен Client ID публичного приложения. Возможны ошибки; перед тестированием сохрани резервную копию важных игровых данных.</p></div>
 <h2>1. Скачать установщик</h2>
-<p>Открой <a href="https://github.com/kernel-panic12/kafen-launcher/actions/runs/47284026560">сборку KAFEN Launcher 0.5.0 на GitHub Actions</a> и скачай файл <code>KAFEN-Launcher-0.5.0-Setup.exe</code>. Размер файла — около 83 МБ.</p>
+<p>Открой <a href="https://github.com/kernel-panic12/kafen-launcher/actions/runs/47466790323">сборку KAFEN Launcher 0.7.0 на GitHub Actions</a> и скачай файл <code>KAFEN-Launcher-0.7.0-Setup.exe</code>. Размер файла — около 83 МБ.</p>
 <p>Загружай установщик только из официального репозитория проекта. Не скачивай сборки из неизвестных источников.</p>
 <h2>2. Скачать Linux-сборку</h2>
-<p>Linux-пакеты <strong>AppImage</strong> и <strong>DEB</strong> успешно собраны в <a href="https://github.com/kernel-panic12/kafen-launcher/actions/runs/47284026560">GitHub Actions — KAFEN desktop installers, запуск №34</a>. Открой запуск, найди раздел Artifacts и скачай <code>KAFEN-Linux</code>. GitHub упаковывает оба пакета в ZIP. Артефакт временный и доступен до 18 декабря 2026 года; для скачивания может потребоваться вход в GitHub.</p>
-<ol><li>Распакуй ZIP и выбери подходящий пакет.</li><li>Для AppImage выдай файлу право на запуск и открой его.</li><li>Для DEB установи пакет штатным установщиком программ своего дистрибутива.</li><li>Для запуска Minecraft установи Java подходящей версии.</li></ol>
+<p>Linux-пакеты <strong>AppImage</strong> и <strong>DEB</strong> успешно собраны в <a href="https://github.com/kernel-panic12/kafen-launcher/actions/runs/47466790323">GitHub Actions — KAFEN desktop installers, запуск №34</a>. Открой запуск, найди раздел Artifacts и скачай <code>KAFEN-Linux</code>. GitHub упаковывает оба пакета в ZIP. Артефакт временный и доступен до 18 декабря 2026 года; для скачивания может потребоваться вход в GitHub.</p>
+<ol><li>Распакуй ZIP и выбери подходящий пакет.</li><li>Для AppImage выдай файлу право на запуск и открой его.</li><li>Для DEB установи пакет штатным установщиком программ своего дистрибутива.</li><li>При первом запуске KAFEN может автоматически скачать подходящую Java. Также Java проверяется и устанавливается из настроек выбранной версии.</li></ol>
 <p>Сборка Linux прошла CI на Ubuntu runner. Это подтверждает успешную упаковку, но не заменяет проверку запуска на твоём дистрибутиве и компьютере.</p>
 <h2>3. Установить приложение на Windows</h2>
 <ol>
@@ -51,7 +51,7 @@
 <li>Следуй шагам установщика.</li>
 <li>После установки открой KAFEN Launcher.</li>
 </ol>
-<h2>4. Что есть в версии 0.5.0</h2>
+<h2>4. Что есть в версии 0.7.0</h2>
 <ul>
 <li>Каталог версий Minecraft Java Edition: релизы, снапшоты и старые alpha/beta-версии.</li>
 <li>Загрузка клиента, библиотек и игровых ресурсов.</li>
@@ -71,7 +71,7 @@
 <p>История версий, заметки к релизам и доступные установщики публикуются на <a href="updates.html">странице обновлений KAFEN Launcher</a>. Перед установкой новой версии закрой лаунчер и следуй инструкции к релизу.</p>
 <h2>7. Где сообщить об ошибке</h2>
 <p>Если заметил проблему, открой <a href="https://github.com/kernel-panic12/kafen-launcher/issues">раздел Issues на GitHub</a> и опиши, что делал перед появлением ошибки. Не публикуй пароли, коды входа, токены или личные данные.</p>
-<p><a class="button" href="https://github.com/kernel-panic12/kafen-launcher/actions/runs/47284026560">↓ Скачать KAFEN Launcher 0.5.0</a></p>
+<p><a class="button" href="https://github.com/kernel-panic12/kafen-launcher/actions/runs/47466790323">↓ Скачать KAFEN Launcher 0.7.0</a></p>
 </article>
 </main>
 <footer><a class="logo" href="/"><span>K</span><b>KAFEN</b><small>LAUNCHER</small></a><p>© 2026 KAFEN PROJECT. Независимый проект сообщества.</p><p class="disclaimer">Minecraft is a trademark of Mojang Synergies AB. KAFEN Launcher is not affiliated with or endorsed by Mojang or Microsoft.</p></footer>

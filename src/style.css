@@ -433,3 +433,6 @@ html { scroll-behavior: smooth; }
   .app-titlebar { min-height:52px; }
   .window-controls button { width:32px; }
 }
+
+.brand-mark { overflow:hidden; padding:0; background:transparent !important; border:0 !important; box-shadow:0 0 18px #9a55ee55; }
+.brand-mark img { display:block; width:100%; height:100%; object-fit:contain; }

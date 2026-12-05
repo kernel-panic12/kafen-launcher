@@ -110,7 +110,7 @@ class ElyAuth {
   }
 
   async getLaunchSession() {
-    if (!this.session) await this.restore();
+    await this.restore();
     if (!this.session) return null;
     return {
       accessToken: this.session.accessToken,

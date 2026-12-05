@@ -48,26 +48,32 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (!window.kafen) return;
+    if (!window.kafen) { setSettingsLoaded(true); return; }
+    let active = true;
     void window.kafen.getSettings().then(settings => {
+      if (!active) return;
       setUsername(settings.username); setJavaPath(settings.javaPath); setMemoryMb(settings.memoryMb);
       setClientId(settings.clientId); setLoaderType(settings.loaderType); setSettingsLoaded(true);
-    }).catch(e => { setSettingsLoaded(true); setError("Не удалось загрузить настройки: " + String(e)); });
-    void window.kafen.getProfiles().then(setProfiles).catch(e => setError(String(e)));
-    void refreshInstalled();
-    void window.kafen.getMods(profileId).then(setMods).catch(e => setError(String(e)));
-    const stopProgress = window.kafen.onProgress(setProgress);
-    const stopUpdates = window.kafen.onUpdateStatus(setUpdateStatus);
+    }).catch(e => { if (active) { setSettingsLoaded(true); setError("Не удалось загрузить настройки: " + String(e)); } });
+    void window.kafen.getProfiles().then(value => { if (active) setProfiles(value); }).catch(e => { if (active) setError(String(e)); });
     void Promise.all([
       window.kafen.getMicrosoftAccount().catch(() => null),
       window.kafen.getElyAccount().catch(() => null),
     ]).then(([microsoft, ely]) => {
-      setAccount(microsoft);
-      setElyAccount(ely);
+      if (!active) return;
+      setAccount(microsoft); setElyAccount(ely);
       if (microsoft) setAuthMode("microsoft");
       else if (ely) setAuthMode("ely");
     });
-    return () => { stopProgress(); stopUpdates(); };
+    const stopProgress = window.kafen.onProgress(setProgress);
+    const stopUpdates = window.kafen.onUpdateStatus(setUpdateStatus);
+    return () => { active = false; stopProgress(); stopUpdates(); };
+  }, []);
+
+  useEffect(() => {
+    if (!window.kafen) return;
+    void refreshInstalled().catch(e => setError(String(e)));
+    void window.kafen.getMods(profileId).then(setMods).catch(e => setError(String(e)));
   }, [profileId]);
 
   useEffect(() => {
@@ -313,10 +319,6 @@ export default function App() {
           </div>
           <label className="legacy-label">Версия Minecraft</label>
           <MinecraftVersionPicker compact selectedVersion={selected?.id} installedVersions={installed} onSelect={setSelected} onInstall={install} />
-          <div className="legacy-launch-options">
-            <label><input type="checkbox" checked={false} readOnly /> Отложенный запуск</label>
-            <label><input type="checkbox" checked={false} readOnly /> Обновить клиент</label>
-          </div>
           <button className="legacy-play-button" disabled={!desktop || !selected || !isInstalled || busy} onClick={() => void launch()}>
             {busy ? "ЗАПУСК…" : "Запустить"}
           </button>
@@ -389,15 +391,21 @@ export default function App() {
           </div>}
           {legacyModal === "settings" && <div className="legacy-modal-content">
             <label className="field-label">Папка игры</label><p className="account-state">Игровые файлы хранятся в папке профиля Kafen.</p>
-            <label className="field-label">Размер окна</label><div className="legacy-two-fields"><input className="text-field" value="1280" readOnly /><input className="text-field" value="720" readOnly /></div>
             <label className="field-label">Загрузчик модов</label><select className="text-field" value={loaderType} onChange={e => setLoaderType(e.target.value as "fabric" | "forge" | "quilt")}><option value="fabric">Fabric</option><option value="forge">Forge</option><option value="quilt">Quilt</option></select>
             <button className="secondary-action" disabled={!selected || loaderBusy || busy} onClick={() => void installSelectedLoader()}>{loaderBusy ? "Устанавливаем…" : "Установить загрузчик для выбранной версии"}</button>
             <label className="field-label">Java / JRE</label><input className="text-field" value={javaPath} onChange={e => setJavaPath(e.target.value)} placeholder="Автоматический выбор Java" />
             <button className="secondary-action" onClick={() => void checkJava()}>Проверить Java</button>
             <button className="secondary-action" disabled={!selected || javaBusy || busy} onClick={() => void installJava()}>{javaBusy ? "Устанавливаем Java…" : "Установить подходящую Java"}</button>
-            <label className="field-label">Память (ОЗУ): {memoryMb} МБ</label><input type="range" min="1024" max="8192" step="512" value={memoryMb} onChange={e => setMemoryMb(Number(e.target.value))} disabled={!desktop} />
+            <label className="field-label">Память (ОЗУ): {memoryMb} МБ</label><input type="range" min="1024" max="16384" step="512" value={memoryMb} onChange={e => setMemoryMb(Number(e.target.value))} disabled={!desktop} />
             <label className="field-label">Фильтр версий</label><p className="account-state">В каталоге доступны релизы, снапшоты, Beta и Alpha.</p>
-            {desktop && <><button className="secondary-action" onClick={() => void window.kafen!.checkForUpdates()}>Проверить обновления</button><p className="status-line">{updateStatus.event === "available" ? "Доступно обновление " + (updateStatus.version || "") : updateStatus.event === "downloaded" ? "Обновление загружено — перезапусти лаунчер." : updateStatus.event === "error" ? "Проверка обновлений временно недоступна." : updateStatus.event === "not-available" ? "Установлена последняя версия." : "Проверка обновлений Kafen."}</p><button className="secondary-action" onClick={() => void window.kafen!.openGameLog(profileId)}>Открыть лог игры</button></>}
+            {desktop && <>
+              <button className="secondary-action" onClick={() => void window.kafen!.checkForUpdates().catch(e => setError(e instanceof Error ? e.message : String(e)))}>Проверить обновления</button>
+              {updateStatus.event === "available" && <button className="primary-action" onClick={() => void window.kafen!.downloadUpdate().catch(e => setError(e instanceof Error ? e.message : String(e)))}>Скачать обновление {updateStatus.version || ""}</button>}
+              {updateStatus.event === "download-progress" && <p className="status-line">Загрузка обновления: {updateStatus.percent ?? 0}%</p>}
+              {updateStatus.event === "downloaded" && <button className="primary-action" onClick={() => void window.kafen!.installUpdate().catch(e => setError(e instanceof Error ? e.message : String(e)))}>Перезапустить и установить обновление</button>}
+              <p className="status-line">{updateStatus.event === "available" ? "Доступно обновление " + (updateStatus.version || "") : updateStatus.event === "downloaded" ? "Обновление готово к установке." : updateStatus.event === "error" ? (updateStatus.message || "Проверка обновлений временно недоступна.") : updateStatus.event === "not-available" ? "Установлена последняя версия." : "Проверка обновлений KAFEN."}</p>
+              <button className="secondary-action" onClick={() => void window.kafen!.openGameLog(profileId).catch(e => setError(String(e)))}>Открыть лог игры</button>
+            </>}
           </div>}
           {legacyModal === "mods" && <div className="legacy-modal-content">
             <p className="account-state">Моды профиля: {profiles.find(p => p.id === profileId)?.name || "Основной"}</p>

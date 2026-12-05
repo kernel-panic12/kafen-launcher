@@ -403,8 +403,10 @@ async function writeLauncherSettings(value){
 function createWindow(){mainWindow=new BrowserWindow({width:1200,height:820,minWidth:850,minHeight:620,backgroundColor:"#080610",webPreferences:{preload:path.join(__dirname,"preload.cjs"),contextIsolation:true,nodeIntegration:false,sandbox:true}});const u=process.env.VITE_DEV_SERVER_URL;if(u)mainWindow.loadURL(u);else mainWindow.loadFile(path.join(__dirname,"..","dist","index.html"))}
 ipcMain.handle("settings:get",()=>readLauncherSettings());
 ipcMain.handle("settings:save",(_e,value)=>writeLauncherSettings(value));
-ipcMain.handle("logs:open",async()=>{
- const file=path.join(profileGameDir("default"),"logs","kafen-latest.log");
+ipcMain.handle("logs:open",async(_e,profileId)=>{
+ const id=String(profileId||"default");
+ await requireProfile(id);
+ const file=path.join(profileGameDir(id),"logs","kafen-latest.log");
  await fsp.mkdir(path.dirname(file),{recursive:true});
  try{await fsp.access(file)}catch{await fsp.writeFile(file,"KAFEN Launcher — журнал Minecraft.\n")}
  const error=await shell.openPath(file);

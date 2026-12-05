@@ -246,3 +246,8 @@ footer{grid-column:2;grid-row:auto}
   .home-quick-panel { border-left: 0; border-top: 1px solid #382846; }
   .home-game-actions { flex-wrap: wrap; }
 }
+
+.quick-profile-select { min-width: 0; flex: 1; }
+.quick-profile-select small { display: block; margin-bottom: 4px; color: #a894bb; font-size: 9px; letter-spacing: .12em; }
+.quick-profile-select select { width: 100%; max-width: 100%; padding: 3px 22px 3px 0; border: 0; outline: 0; color: #f0e5fb; background: transparent; font: inherit; font-size: 13px; font-weight: 700; }
+.quick-profile-select select option { color: #f0e5fb; background: #171320; }

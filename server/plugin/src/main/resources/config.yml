@@ -4,3 +4,15 @@ settings:
   min-players: 2
   countdown-seconds: 15
   lobby-item-slot: 4
+donations:
+  # Привилегии пока выдаются администраторами вручную.
+  ranks:
+    none:
+      prefix: ""
+    vip:
+      prefix: "&a[VIP] "
+    premium:
+      prefix: "&b[PREMIUM] "
+    elite:
+      prefix: "&6[ELITE] "
+  players: {}

@@ -88,7 +88,35 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
         player.sendMessage(ChatColor.LIGHT_PURPLE + "KAFEN NETWORK " + ChatColor.GRAY + "» Добро пожаловать!");
     }
 
-    @EventHandler public void onJoin(PlayerJoinEvent event) { sendLobby(event.getPlayer()); }
+    private String rankOf(Player player) {
+        return getConfig().getString("donations.players." + player.getUniqueId(), "none").toLowerCase(Locale.ROOT);
+    }
+    private String rankPrefix(Player player) {
+        String rank = rankOf(player);
+        return ChatColor.translateAlternateColorCodes('&', getConfig().getString("donations.ranks." + rank + ".prefix", ""));
+    }
+    private void refreshRankDisplay(Player player) {
+        player.setPlayerListName(rankPrefix(player) + player.getName());
+    }
+    private void showDonationInfo(CommandSender sender) {
+        sender.sendMessage(ChatColor.LIGHT_PURPLE + "KAFEN NETWORK — привилегии");
+        sender.sendMessage(ChatColor.GRAY + "VIP: " + ChatColor.GREEN + "цветной префикс и приветствие");
+        sender.sendMessage(ChatColor.GRAY + "PREMIUM: " + ChatColor.AQUA + "расширенный префикс и приветствие");
+        sender.sendMessage(ChatColor.GRAY + "ELITE: " + ChatColor.GOLD + "особый префикс и приветствие");
+        sender.sendMessage(ChatColor.DARK_GRAY + "Все привилегии косметические и не дают преимущества в матчах.");
+        sender.sendMessage(ChatColor.GRAY + "Покупка на сайте пока не подключена. Выдача — администратором.");
+    }
+    @EventHandler public void onJoin(PlayerJoinEvent event) {
+        Player player = event.getPlayer();
+        refreshRankDisplay(player);
+        String prefix = rankPrefix(player);
+        if (!prefix.isEmpty()) event.setJoinMessage(prefix + ChatColor.YELLOW + player.getName() + " присоединился к серверу");
+        sendLobby(player);
+    }
+    @EventHandler public void onChat(AsyncPlayerChatEvent event) {
+        String prefix = rankPrefix(event.getPlayer());
+        if (!prefix.isEmpty()) event.setFormat(prefix + ChatColor.RESET + "%1$s: %2$s");
+    }
     @EventHandler public void onQuit(PlayerQuitEvent event) {
         String arena = playerArena.remove(event.getPlayer().getUniqueId());
         playerTeam.remove(event.getPlayer().getUniqueId());
@@ -136,11 +164,37 @@ public final class KafenNetwork extends JavaPlugin implements Listener, CommandE
             sender.sendMessage("/kafen arena setbed <имя> <команда>");
             sender.sendMessage("/kafen arena setchest <имя> (смотри на сундук)");
             sender.sendMessage("/kafen start <имя> (тестовый старт, минимум 2 игрока)");
+            sender.sendMessage("/kafen donate — список привилегий");
+            sender.sendMessage("/kafen rank [set <ник> <vip|premium|elite|none>]");
             return true;
         }
         if (!(sender instanceof Player p)) { sender.sendMessage("Эту команду может выполнить игрок."); return true; }
         switch (args[0].toLowerCase(Locale.ROOT)) {
             case "menu" -> openMenu(p);
+            case "donate" -> showDonationInfo(p);
+            case "rank" -> {
+                if (args.length == 1) {
+                    String rank = rankOf(p);
+                    p.sendMessage("Твоя привилегия: " + (rank.equals("none") ? "обычный игрок" : rank.toUpperCase(Locale.ROOT)));
+                } else if (args.length >= 4 && args[1].equalsIgnoreCase("set") && admin(p)) {
+                    String targetName = args[2], rank = args[3].toLowerCase(Locale.ROOT);
+                    if (!Set.of("none", "vip", "premium", "elite").contains(rank)) {
+                        p.sendMessage("Доступные ранги: vip, premium, elite, none"); break;
+                    }
+                    OfflinePlayer target = Bukkit.getOfflinePlayer(targetName);
+                    if (!target.hasPlayedBefore() && !target.isOnline()) {
+                        p.sendMessage("Игрок не найден: он должен хотя бы раз зайти на сервер."); break;
+                    }
+                    getConfig().set("donations.players." + target.getUniqueId(), rank.equals("none") ? null : rank);
+                    saveConfig();
+                    Player online = target.getPlayer();
+                    if (online != null) {
+                        refreshRankDisplay(online);
+                        online.sendMessage(ChatColor.LIGHT_PURPLE + "Твоя привилегия обновлена: " + rank.toUpperCase(Locale.ROOT));
+                    }
+                    p.sendMessage("Ранг " + rank.toUpperCase(Locale.ROOT) + " выдан игроку " + targetName + ".");
+                } else p.sendMessage("/kafen rank | /kafen rank set <ник> <vip|premium|elite|none>");
+            }
             case "lobby" -> sendLobby(p);
             case "setlobby" -> { if (admin(p)) { saveLocation("lobby", p.getLocation()); p.sendMessage("Лобби сохранено."); } }
             case "join" -> { if (args.length >= 2) joinArena(p, args[1]); else p.sendMessage("/kafen join <арена>"); }

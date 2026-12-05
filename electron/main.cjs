@@ -1,5 +1,6 @@
 const { app, BrowserWindow, ipcMain, shell, dialog } = require("electron");
 const MicrosoftAuth = require("./microsoft-auth.cjs");
+const ElyAuth = require("./ely-auth.cjs");
 const path = require("node:path");
 const fs = require("node:fs");
 const fsp = require("node:fs/promises");
@@ -14,7 +15,7 @@ autoUpdater.autoDownload = false;
 autoUpdater.autoInstallOnAppQuit = true;
 autoUpdater.allowPrerelease = true;
 const execFileAsync = promisify(execFile);
-let mainWindow, activeInstall = false, runningGame = null, microsoftAuth = null;
+let mainWindow, activeInstall = false, runningGame = null, microsoftAuth = null, elyAuth = null;
 const ROOT = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
 function sendProgress(p){if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send("minecraft:progress",p)}
 function sendUpdate(event,p={}){if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send("update:status",{event,...p})}
@@ -236,7 +237,7 @@ async function installVersion(id,profileId="default"){
   sendProgress({versionId:id,phase:"done",percent:100,message:"Minecraft "+id+" установлен."});return{versionId:id,gameDir:game};
  }finally{activeInstall=false}
 }
-async function launchVersion({versionId,username,javaPath,profileId="default",memoryMb=4096}){
+async function launchVersion({versionId,username,javaPath,profileId="default",memoryMb=4096,authMode="offline"}){
  assertVersionId(versionId);
  if(runningGame&&!runningGame.killed)throw new Error("Minecraft уже запущен.");
  await requireProfile(profileId);
@@ -256,13 +257,25 @@ async function launchVersion({versionId,username,javaPath,profileId="default",me
   nativeVersionDir=parentDir;
  }
  await fsp.access(jar);
- const authenticated = microsoftAuth ? await microsoftAuth.getLaunchSession() : null;
- const name=authenticated?.profile.name || String(username||"KafenPlayer").replace(/[^a-zA-Z0-9_]/g,"").slice(0,16)||"KafenPlayer";
- const uuid=authenticated?.profile.id || offlineUuid(name), accessToken=authenticated?.accessToken || "0", userType=authenticated ? "msa" : "legacy";
- const userProperties=authenticated ? "[]" : "{}", assets=path.join(game,"assets"),natives=path.join(nativeVersionDir,"natives"),cp=[];
+ const authenticated = authMode === "microsoft" && microsoftAuth ? await microsoftAuth.getLaunchSession() : null;
+ const elyAuthenticated = authMode === "ely" && elyAuth ? await elyAuth.getLaunchSession() : null;
+ if(authMode==="microsoft"&&!authenticated)throw new Error("Microsoft-аккаунт не авторизован. Войди заново в разделе «Аккаунт».");
+ if(authMode==="ely"&&!elyAuthenticated)throw new Error("Аккаунт Ely.by не авторизован. Войди заново в разделе «Аккаунт».");
+ const activeAuth=authenticated||elyAuthenticated;
+ const name=activeAuth?.profile.name || String(username||"KafenPlayer").replace(/[^a-zA-Z0-9_]/g,"").slice(0,16)||"KafenPlayer";
+ const uuid=activeAuth?.profile.id || offlineUuid(name), accessToken=activeAuth?.accessToken || "0", userType=authenticated ? "msa" : "legacy";
+ const userProperties="[]", assets=path.join(game,"assets"),natives=path.join(nativeVersionDir,"natives"),cp=[];
  for(const lib of meta.libraries||[]){if(!allowed(lib.rules))continue;const a=lib.downloads?.artifact;if(a)cp.push(safeChild(path.join(game,"libraries"),a.path));else if(lib.name){const[g,n,v,c]=lib.name.split(":");cp.push(path.join(game,"libraries",g.replace(/\./g,"/"),n,v,(c?n+"-"+v+"-"+c:n+"-"+v)+".jar"))}}
  const sep=path.delimiter,classpath=[...cp,jar].join(sep),vars={auth_player_name:name,version_name:versionId,game_directory:game,assets_root:assets,assets_index_name:meta.assets||meta.assetIndex?.id||"legacy",auth_uuid:uuid,auth_access_token:accessToken,auth_session:"token:"+accessToken,user_properties:userProperties,auth_properties:"{}",game_assets:assets,clientid:"",auth_xuid:authenticated?.xuid||"",user_type:userType,version_type:meta.type||"release",natives_directory:natives,launcher_name:"KAFEN",launcher_version:"0.7.0",classpath,classpath_separator:sep};
  const memory=Number(memoryMb);if(!Number.isInteger(memory)||memory<512||memory>16384)throw new Error("Выделение памяти должно быть от 512 до 16384 МБ."); const features={is_demo_user:false,has_custom_resolution:false},args=["-Xms512M","-Xmx"+memory+"M"];
+ if(elyAuthenticated){
+  const versionMatch=String(versionId).match(/^(?:1\\.)?(\\d+)(?:\\.(\\d+))?/);
+  const oldVersion=versionMatch&&(Number(versionMatch[1])<7||(Number(versionMatch[1])===7&&Number(versionMatch[2]||0)<2));
+  if(oldVersion)throw new Error("Ely.by и скины через authlib-injector поддерживаются в KAFEN для Minecraft 1.7.2 и новее.");
+  const injector=path.join(app.getPath("userData"),"runtime","authlib-injector-1.2.8.jar");
+  await downloadFile("https://github.com/yushijinhun/authlib-injector/releases/download/v1.2.8/authlib-injector-1.2.8.jar",injector);
+  args.push("-javaagent:"+injector+"=ely.by");
+ }
  if(Array.isArray(meta.arguments?.jvm))for(const x of meta.arguments.jvm)args.push(...argValues(x,features,vars));else args.push("-Djava.library.path="+natives);
  args.push("-cp",classpath,meta.mainClass||"net.minecraft.client.main.Main");
  if(Array.isArray(meta.arguments?.game))for(const x of meta.arguments.game)args.push(...argValues(x,features,vars));
@@ -433,4 +446,7 @@ ipcMain.handle("auth:start",async(_e,clientId)=>{if(!microsoftAuth)throw new Err
 ipcMain.handle("auth:poll",async()=>microsoftAuth.poll());
 ipcMain.handle("auth:account",async()=>microsoftAuth.restore());
 ipcMain.handle("auth:logout",async()=>microsoftAuth.logout());
-app.whenReady().then(()=>{microsoftAuth=new MicrosoftAuth(app.getPath("userData"));createWindow();if(app.isPackaged&&updaterSupported()){setTimeout(()=>autoUpdater.checkForUpdates().catch(error=>sendUpdate("error",{message:String(error.message||error)})),8000)}});app.on("window-all-closed",()=>{if(process.platform!=="darwin")app.quit()});
+ipcMain.handle("auth:ely-login",async(_e,args)=>{if(!elyAuth)throw new Error("Авторизация Ely.by ещё загружается.");return elyAuth.login(String(args?.username||""),String(args?.password||""),String(args?.twoFactorCode||""));});
+ipcMain.handle("auth:ely-account",async()=>elyAuth.restore());
+ipcMain.handle("auth:ely-logout",async()=>elyAuth.logout());
+app.whenReady().then(()=>{microsoftAuth=new MicrosoftAuth(app.getPath("userData"));elyAuth=new ElyAuth(app.getPath("userData"));createWindow();if(app.isPackaged&&updaterSupported()){setTimeout(()=>autoUpdater.checkForUpdates().catch(error=>sendUpdate("error",{message:String(error.message||error)})),8000)}});app.on("window-all-closed",()=>{if(process.platform!=="darwin")app.quit()});

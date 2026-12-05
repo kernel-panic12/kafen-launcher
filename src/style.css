@@ -436,3 +436,92 @@ html { scroll-behavior: smooth; }
 
 .brand-mark { overflow:hidden; padding:0; background:transparent !important; border:0 !important; box-shadow:0 0 18px #9a55ee55; }
 .brand-mark img { display:block; width:100%; height:100%; object-fit:contain; }
+
+
+/* Kafen Launcher — compact Legacy Launcher inspired desktop UI */
+body { background: #101016 !important; }
+.legacy-app {
+  width: min(1320px, 100%); min-height: 100vh; margin: 0 auto; padding: 14px 18px 22px;
+  color: #eeeaf5; display: flex; flex-direction: column; gap: 14px;
+  font-family: Arial, Helvetica, sans-serif;
+}
+.legacy-titlebar { min-height: 48px; display:flex; align-items:center; justify-content:space-between; gap:16px; padding:5px 4px 11px; border-bottom:1px solid #55436b; }
+.legacy-title { display:flex; align-items:center; gap:9px; color:#c8b7db; font-size:11px; font-weight:800; letter-spacing:.14em; }
+.legacy-title>span:last-child { color:#a66ee3; }
+.legacy-window {
+  display:grid; grid-template-columns:310px minmax(0,1fr); gap:12px; min-height:570px;
+  padding:12px; border:1px solid #514063; border-radius:9px;
+  background:linear-gradient(145deg,#191821,#101016 75%); box-shadow:0 18px 48px #0008;
+}
+.legacy-play-panel {
+  align-self:start; padding:13px; border:1px solid #57476b; border-radius:7px;
+  background:linear-gradient(160deg,#24232d,#17161e); box-shadow:0 8px 22px #0005;
+}
+.legacy-player { display:flex; align-items:center; gap:9px; padding-bottom:12px; border-bottom:1px solid #ffffff18; }
+.legacy-avatar { width:34px;height:34px;display:grid;place-items:center;border-radius:5px;background:linear-gradient(145deg,#a65de0,#50306f);font-size:17px;font-weight:900;color:#fff; }
+.legacy-player-info { min-width:0; flex:1; display:flex; flex-direction:column; gap:3px; }
+.legacy-player-info small,.legacy-server-heading small { color:#aa94c4;font-size:9px;letter-spacing:.14em;font-weight:800; }
+.legacy-player-info strong { overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px; }
+.legacy-mini { width:27px;height:27px;border:1px solid #655278;border-radius:4px;background:#282331;color:#fff;cursor:pointer; }
+.legacy-label,.field-label { display:block;margin:13px 0 6px;color:#b9aec7;font-size:11px; }
+.legacy-version-picker { width:100%;margin:0;padding:0;border:0;background:transparent;color:#eee; }
+.legacy-version-picker>select,.legacy-version-tools input,.legacy-version-tools select {
+  width:100%;min-width:0;padding:9px 10px;border:1px solid #655578;border-radius:5px;background:#292733;color:#f5f0fa;font-size:11px;
+}
+.legacy-version-tools { display:grid;grid-template-columns:1fr 105px;gap:6px;margin-top:7px; }
+.legacy-version-tools input,.legacy-version-tools select { padding:7px 8px;font-size:10px; }
+.legacy-version-meta { margin-top:7px;color:#a99bb8;font-size:10px; }
+.legacy-install-version,.legacy-refresh { width:100%;margin-top:7px;padding:7px;border:1px solid #5b4b6d;border-radius:5px;background:#282432;color:#d9c9eb;font-size:10px;cursor:pointer; }
+.legacy-install-version { background:#423052;border-color:#9468b7;color:#fff; }
+.legacy-launch-options { display:grid;gap:7px;margin:12px 0;color:#bcb3c7;font-size:10px; }
+.legacy-launch-options input { accent-color:#a66ee3;vertical-align:middle; }
+.legacy-play-button { width:100%;min-height:44px;border:1px solid #b68bdf;border-radius:5px;background:linear-gradient(180deg,#74617f,#51435d);color:#fff;font-size:15px;font-weight:800;cursor:pointer;box-shadow:inset 0 1px #ffffff35; }
+.legacy-play-button:disabled { opacity:.45;cursor:not-allowed; }
+.legacy-toolbar { display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:7px; }
+.legacy-toolbar button { min-height:30px;border:1px solid #5a4b69;border-radius:4px;background:#292630;color:#d9d0e3;font-size:16px;cursor:pointer; }
+.legacy-extra-actions { display:flex;justify-content:center;gap:12px;margin-top:11px; }
+.legacy-extra-actions button { padding:0;border:0;background:none;color:#a99ab9;text-decoration:underline;font-size:10px;cursor:pointer; }
+.legacy-server-panel { min-width:0;display:flex;flex-direction:column;padding:17px;border:1px solid #4d405d;border-radius:7px;background:linear-gradient(150deg,#1d1c26,#13131a); }
+.legacy-server-heading { display:flex;justify-content:space-between;align-items:flex-start;padding:2px 3px 14px;border-bottom:1px solid #ffffff18; }
+.legacy-server-heading h1 { margin:5px 0 4px;font-size:20px;letter-spacing:-.02em; }
+.legacy-server-heading p { margin:0;color:#a99fb4;font-size:11px; }
+.legacy-online-dot { color:#a5d86a;font-size:13px;text-shadow:0 0 12px #9bdd59; }
+.legacy-server-empty { flex:1;min-height:330px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px; }
+.legacy-empty-icon { width:58px;height:58px;display:grid;place-items:center;margin-bottom:15px;border:1px solid #755b8f;border-radius:14px;color:#c69af0;font-size:33px;background:#8b55bd18; }
+.legacy-server-empty strong { font-size:14px; }
+.legacy-server-empty p { max-width:390px;color:#aaa0b5;font-size:11px;line-height:1.6; }
+.legacy-server-empty small { max-width:430px;color:#756c80;font-size:10px;line-height:1.5; }
+.legacy-server-footer { display:flex;flex-wrap:wrap;gap:10px 20px;padding:11px 3px 0;border-top:1px solid #ffffff18;color:#968ba3;font-size:10px; }
+.legacy-server-footer b { color:#ded4e8; }
+.legacy-progress,.legacy-notice,.legacy-error { width:min(1320px,100%);margin:0 auto;color:#bdb1ca;font-size:11px; }
+.legacy-progress .progress-track { margin-bottom:5px; }
+.legacy-error { color:#ff9eaf; }
+.legacy-modal-backdrop { position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:18px;background:#08070dcc;backdrop-filter:blur(5px); }
+.legacy-modal { width:min(540px,100%);max-height:min(85vh,760px);overflow:auto;border:1px solid #765c91;border-radius:9px;background:linear-gradient(150deg,#211c2b,#121119);box-shadow:0 22px 70px #000b; }
+.legacy-modal>header { position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;padding:13px 16px;border-bottom:1px solid #ffffff18;background:#211c2b; }
+.legacy-modal>header strong { font-size:14px; }
+.legacy-modal>header button { width:28px;height:28px;border:1px solid #5d4a70;border-radius:5px;background:#30283a;color:#fff;font-size:18px;cursor:pointer; }
+.legacy-modal-content { padding:16px; }
+.legacy-auth-tabs { display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:14px; }
+.legacy-auth-tabs button { padding:9px 5px;border:1px solid #59466b;border-radius:5px;background:#211c2b;color:#cfc4da;font-size:11px;cursor:pointer; }
+.legacy-auth-tabs button.selected { background:#67428b;border-color:#a97bd2;color:#fff; }
+.legacy-modal .primary-action,.legacy-modal .secondary-action { width:100%;margin-top:9px; }
+.legacy-two-fields { display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px; }
+.legacy-version-picker-full header { display:flex;justify-content:space-between; }
+.legacy-version-picker-full input { width:100%;margin:8px 0;padding:10px;background:#18151f;color:#fff;border:1px solid #55436b;border-radius:6px; }
+.legacy-version-picker-full nav { display:flex;flex-wrap:wrap;gap:5px; }
+.legacy-version-picker-full nav button,.legacy-version-picker-full header button { padding:7px 10px;border:1px solid #59466b;background:#211c2b;color:#eee;border-radius:5px; }
+.legacy-version-picker-full nav button.selected { background:#67428b; }
+.legacy-version-list { display:grid;gap:5px;max-height:350px;overflow:auto;margin-top:10px; }
+.legacy-version-list button { display:flex;justify-content:space-between;padding:9px;border:1px solid #42354f;border-radius:5px;background:#1a1721;color:#eee;text-align:left; }
+.legacy-version-list button.selected { border-color:#a97bd2;background:#30213f; }
+.legacy-version-list small { color:#a99ab9; }
+@media(max-width:760px) {
+  .legacy-app { padding:9px; }
+  .legacy-title { display:none; }
+  .legacy-window { grid-template-columns:1fr;min-height:0;padding:8px; }
+  .legacy-play-panel { width:100%;box-sizing:border-box; }
+  .legacy-server-panel { min-height:340px; }
+  .legacy-server-empty { min-height:230px;padding:18px; }
+  .legacy-server-footer { gap:8px; }
+}

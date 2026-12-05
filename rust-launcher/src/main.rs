@@ -1,6 +1,6 @@
 use directories::ProjectDirs;
 use eframe::egui;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use sha1::{Digest, Sha1};
 use std::{fs, path::PathBuf, sync::mpsc::{self, Receiver, Sender}, thread};
 
@@ -22,11 +22,11 @@ struct Version {
 }
 #[derive(Deserialize)]
 struct Manifest { versions: Vec<Version> }
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 struct VersionMeta { downloads: Downloads }
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 struct Downloads { client: ClientDownload }
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 struct ClientDownload { url: String, sha1: String }
 
 enum Message { Catalog(Result<Vec<Version>, String>), Install(Result<String, String>) }

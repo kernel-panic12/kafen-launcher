@@ -1,5 +1,8 @@
 const {contextBridge,ipcRenderer}=require("electron");
 contextBridge.exposeInMainWorld("kafen",{
+ getSettings:()=>ipcRenderer.invoke("settings:get"),
+ saveSettings:value=>ipcRenderer.invoke("settings:save",value),
+ openGameLog:()=>ipcRenderer.invoke("logs:open"),
  checkForUpdates:()=>ipcRenderer.invoke("update:check"),
  downloadUpdate:()=>ipcRenderer.invoke("update:download"),
  installUpdate:()=>ipcRenderer.invoke("update:install"),

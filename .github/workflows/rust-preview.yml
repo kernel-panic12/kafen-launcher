@@ -54,15 +54,24 @@ jobs:
           path: KAFEN-Launcher-0.8.0-${{ matrix.suffix }}.zip
           if-no-files-found: error
           retention-days: 30
+
+  publish-release:
+    name: Publish Rust Preview release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
       - uses: softprops/action-gh-release@v2
-        if: matrix.os == 'ubuntu-22.04'
         with:
           tag_name: v0.8.0-rust-preview
           name: KAFEN Launcher 0.8.0 — Rust Preview
           target_commitish: ${{ github.sha }}
           prerelease: true
           make_latest: false
-          files: KAFEN-Launcher-0.8.0-${{ matrix.suffix }}.zip
+          files: release-assets/*.zip
           body: |
             ## KAFEN Launcher 0.8.0 — Rust Preview
 

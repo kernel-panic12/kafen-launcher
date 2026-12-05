@@ -1,0 +1,303 @@
+package network.kafen;
+
+import org.bukkit.*;
+import org.bukkit.block.Block;
+import org.bukkit.block.Chest;
+import org.bukkit.command.*;
+import org.bukkit.entity.Player;
+import org.bukkit.event.*;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.inventory.*;
+import org.bukkit.event.player.*;
+import org.bukkit.inventory.*;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.scheduler.BukkitTask;
+import java.util.*;
+
+public final class KafenNetwork extends JavaPlugin implements Listener, CommandExecutor {
+    private final Map<String, Match> matches = new HashMap<>();
+    private final Map<UUID, String> playerArena = new HashMap<>();
+    private final Map<UUID, String> playerTeam = new HashMap<>();
+    private static final String MENU_TITLE = ChatColor.DARK_PURPLE + "KAFEN NETWORK";
+    private final Random random = new Random();
+
+    @Override public void onEnable() {
+        saveDefaultConfig();
+        Objects.requireNonNull(getCommand("kafen")).setExecutor(this);
+        getServer().getPluginManager().registerEvents(this, this);
+        getLogger().info("KAFEN NETWORK enabled. Configure lobby and arenas with /kafen help");
+    }
+
+    @Override public void onDisable() {
+        for (Match match : matches.values()) finish(match, null, "Сервер перезапускается.");
+    }
+
+    private ItemStack item(Material material, String name, String... lore) {
+        ItemStack stack = new ItemStack(material);
+        ItemMeta meta = stack.getItemMeta();
+        meta.setDisplayName(ChatColor.LIGHT_PURPLE + name);
+        List<String> lines = new ArrayList<>();
+        for (String line : lore) lines.add(ChatColor.GRAY + line);
+        meta.setLore(lines); stack.setItemMeta(meta); return stack;
+    }
+
+    private void giveLobbyItems(Player player) {
+        player.getInventory().clear();
+        player.getInventory().setItem(4, item(Material.COMPASS, "Выбор режима", "Нажми, чтобы открыть меню"));
+        player.getInventory().setItem(8, item(Material.NETHER_STAR, "Главное лобби", "Вернуться на спавн"));
+    }
+
+    private void openMenu(Player player) {
+        Inventory inv = Bukkit.createInventory(null, 27, MENU_TITLE);
+        inv.setItem(11, item(Material.RED_BED, "BedWars", "Командная игра", "Арены: " + arenaCount("bedwars"), "Нажми, чтобы выбрать арену"));
+        inv.setItem(15, item(Material.CHEST, "SkyWars", "Каждый сам за себя", "Арены: " + arenaCount("skywars"), "Нажми, чтобы выбрать арену"));
+        inv.setItem(22, item(Material.NETHER_STAR, "Лобби", "Вернуться в главное лобби"));
+        player.openInventory(inv);
+    }
+
+    private int arenaCount(String mode) {
+        if (!getConfig().isConfigurationSection("arenas")) return 0;
+        int count = 0;
+        for (String key : getConfig().getConfigurationSection("arenas").getKeys(false))
+            if (mode.equalsIgnoreCase(getConfig().getString("arenas." + key + ".mode"))) count++;
+        return count;
+    }
+
+    private Location readLocation(String path) {
+        String worldName = getConfig().getString(path + ".world");
+        World world = worldName == null ? null : Bukkit.getWorld(worldName);
+        if (world == null) return null;
+        return new Location(world, getConfig().getDouble(path + ".x"), getConfig().getDouble(path + ".y"),
+                getConfig().getDouble(path + ".z"), (float)getConfig().getDouble(path + ".yaw"),
+                (float)getConfig().getDouble(path + ".pitch"));
+    }
+
+    private void saveLocation(String path, Location loc) {
+        getConfig().set(path + ".world", loc.getWorld().getName());
+        getConfig().set(path + ".x", loc.getX()); getConfig().set(path + ".y", loc.getY());
+        getConfig().set(path + ".z", loc.getZ()); getConfig().set(path + ".yaw", loc.getYaw());
+        getConfig().set(path + ".pitch", loc.getPitch()); saveConfig();
+    }
+
+    private void sendLobby(Player player) {
+        Location lobby = readLocation("lobby");
+        if (lobby != null) player.teleport(lobby);
+        giveLobbyItems(player);
+        player.setGameMode(GameMode.ADVENTURE);
+        player.sendMessage(ChatColor.LIGHT_PURPLE + "KAFEN NETWORK " + ChatColor.GRAY + "» Добро пожаловать!");
+    }
+
+    @EventHandler public void onJoin(PlayerJoinEvent event) { sendLobby(event.getPlayer()); }
+    @EventHandler public void onQuit(PlayerQuitEvent event) {
+        String arena = playerArena.remove(event.getPlayer().getUniqueId());
+        playerTeam.remove(event.getPlayer().getUniqueId());
+        if (arena != null) eliminate(event.getPlayer(), "Игрок вышел с сервера.");
+    }
+    @EventHandler public void onDrop(PlayerDropItemEvent event) {
+        if (!playerArena.containsKey(event.getPlayer().getUniqueId())) event.setCancelled(true);
+    }
+    @EventHandler public void onLobbyDamage(org.bukkit.event.entity.EntityDamageEvent event) {
+        if (event.getEntity() instanceof Player p && !playerArena.containsKey(p.getUniqueId())) event.setCancelled(true);
+    }
+    @EventHandler public void onInteract(PlayerInteractEvent event) {
+        if (event.getItem() == null || !event.getItem().hasItemMeta()) return;
+        String name = ChatColor.stripColor(event.getItem().getItemMeta().getDisplayName());
+        if ("Выбор режима".equals(name)) { event.setCancelled(true); openMenu(event.getPlayer()); }
+        if ("Главное лобби".equals(name)) { event.setCancelled(true); sendLobby(event.getPlayer()); }
+    }
+    @EventHandler public void onMenu(InventoryClickEvent event) {
+        if (!MENU_TITLE.equals(event.getView().getTitle())) return;
+        event.setCancelled(true);
+        if (!(event.getWhoClicked() instanceof Player player) || event.getCurrentItem() == null) return;
+        Material type = event.getCurrentItem().getType();
+        if (type == Material.NETHER_STAR) { player.closeInventory(); sendLobby(player); return; }
+        String mode = type == Material.RED_BED ? "bedwars" : type == Material.CHEST ? "skywars" : null;
+        if (mode == null) return;
+        List<String> available = new ArrayList<>();
+        if (getConfig().isConfigurationSection("arenas")) for (String id : getConfig().getConfigurationSection("arenas").getKeys(false))
+            if (mode.equalsIgnoreCase(getConfig().getString("arenas." + id + ".mode"))) available.add(id);
+        if (available.isEmpty()) { player.sendMessage(ChatColor.RED + "Пока нет настроенных арен этого режима."); return; }
+        player.closeInventory(); joinArena(player, available.get(0));
+    }
+
+    private boolean admin(CommandSender sender) {
+        if (sender.hasPermission("kafen.admin")) return true;
+        sender.sendMessage(ChatColor.RED + "Недостаточно прав."); return false;
+    }
+
+    @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (args.length == 0 || args[0].equalsIgnoreCase("help")) {
+            sender.sendMessage(ChatColor.LIGHT_PURPLE + "KAFEN NETWORK — команды:");
+            sender.sendMessage("/kafen menu | /kafen lobby | /kafen join <арена>");
+            sender.sendMessage("/kafen setlobby");
+            sender.sendMessage("/kafen arena create <bedwars|skywars> <имя>");
+            sender.sendMessage("/kafen arena setspawn <имя> <команда|номер>");
+            sender.sendMessage("/kafen arena setbed <имя> <команда>");
+            sender.sendMessage("/kafen arena setchest <имя> (смотри на сундук)");
+            sender.sendMessage("/kafen start <имя> (тестовый старт, минимум 2 игрока)");
+            return true;
+        }
+        if (!(sender instanceof Player p)) { sender.sendMessage("Эту команду может выполнить игрок."); return true; }
+        switch (args[0].toLowerCase(Locale.ROOT)) {
+            case "menu" -> openMenu(p);
+            case "lobby" -> sendLobby(p);
+            case "setlobby" -> { if (admin(p)) { saveLocation("lobby", p.getLocation()); p.sendMessage("Лобби сохранено."); } }
+            case "join" -> { if (args.length >= 2) joinArena(p, args[1]); else p.sendMessage("/kafen join <арена>"); }
+            case "start" -> { if (admin(p) && args.length >= 2) startMatch(args[1]); }
+            case "arena" -> configureArena(p, args);
+            default -> p.sendMessage("/kafen help");
+        }
+        return true;
+    }
+
+    private void configureArena(Player p, String[] a) {
+        if (!admin(p)) return;
+        if (a.length < 4) { p.sendMessage("/kafen arena create <bedwars|skywars> <имя> | setspawn <имя> <team/номер> | setbed <имя> <team> | setchest <имя>"); return; }
+        String action = a[1].toLowerCase(Locale.ROOT);
+        if (action.equals("create")) {
+            if (a.length < 4 || !(a[2].equalsIgnoreCase("bedwars") || a[2].equalsIgnoreCase("skywars"))) { p.sendMessage("Укажи bedwars или skywars."); return; }
+            String id = a[3].toLowerCase(Locale.ROOT);
+            getConfig().set("arenas." + id + ".mode", a[2].toLowerCase(Locale.ROOT));
+            getConfig().set("arenas." + id + ".enabled", true); saveConfig();
+            p.sendMessage("Создана арена " + id + ". Настрой точки появления."); return;
+        }
+        String id = a[2].toLowerCase(Locale.ROOT), base = "arenas." + id;
+        if (!getConfig().contains(base + ".mode")) { p.sendMessage("Арена не найдена."); return; }
+        if (action.equals("setspawn")) {
+            if (a.length < 4) return;
+            saveLocation(base + ".spawns." + a[3].toLowerCase(Locale.ROOT), p.getLocation());
+            p.sendMessage("Точка появления сохранена: " + a[3]); return;
+        }
+        if (action.equals("setbed")) {
+            if (a.length < 4) return;
+            Block target = p.getTargetBlockExact(6);
+            if (target == null || !target.getType().name().endsWith("_BED")) { p.sendMessage("Посмотри на кровать с расстояния до 6 блоков."); return; }
+            saveBlock(base + ".beds." + a[3].toLowerCase(Locale.ROOT), target.getLocation());
+            p.sendMessage("Кровать команды " + a[3] + " сохранена."); return;
+        }
+        if (action.equals("setchest")) {
+            Block target = p.getTargetBlockExact(6);
+            if (target == null || !(target.getState() instanceof Chest)) { p.sendMessage("Посмотри на сундук с расстояния до 6 блоков."); return; }
+            String key = base + ".chests";
+            List<String> values = getConfig().getStringList(key);
+            values.add(locKey(target.getLocation())); getConfig().set(key, values); saveConfig();
+            p.sendMessage("Сундук добавлен на арену."); return;
+        }
+        p.sendMessage("Неизвестная команда настройки.");
+    }
+
+    private String locKey(Location l) { return l.getWorld().getName()+","+l.getBlockX()+","+l.getBlockY()+","+l.getBlockZ(); }
+    private void saveBlock(String path, Location l) {
+        getConfig().set(path, locKey(l)); saveConfig();
+    }
+    private Location parseBlock(String raw) {
+        if (raw == null) return null; String[] a = raw.split(",");
+        if (a.length != 4 || Bukkit.getWorld(a[0]) == null) return null;
+        return new Location(Bukkit.getWorld(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2]), Integer.parseInt(a[3]));
+    }
+
+    private void joinArena(Player p, String id) {
+        String path = "arenas." + id;
+        if (!getConfig().contains(path + ".mode") || !getConfig().getBoolean(path + ".enabled", true)) { p.sendMessage(ChatColor.RED + "Арена недоступна."); return; }
+        if (playerArena.containsKey(p.getUniqueId())) { p.sendMessage("Ты уже находишься в игре."); return; }
+        Match match = matches.computeIfAbsent(id, k -> new Match(id, getConfig().getString(path + ".mode")));
+        if (match.running) { p.sendMessage("Игра уже началась."); return; }
+        match.players.add(p.getUniqueId()); playerArena.put(p.getUniqueId(), id);
+        p.getInventory().clear(); p.setGameMode(GameMode.ADVENTURE);
+        p.sendMessage(ChatColor.LIGHT_PURPLE + "KAFEN » " + ChatColor.GRAY + "Ты в очереди на " + id + ". Игроков: " + match.players.size());
+        if (match.players.size() >= getConfig().getInt("settings.min-players", 2)) startMatch(id);
+    }
+
+    private void startMatch(String id) {
+        Match m = matches.get(id);
+        if (m == null || m.running) return;
+        String base = "arenas." + id, mode = m.mode;
+        ConfigurationSectionView config = new ConfigurationSectionView(this, base);
+        List<String> spawns = config.keys("spawns");
+        if (m.players.size() < getConfig().getInt("settings.min-players", 2)) { broadcast(m, "Нужно минимум 2 игрока."); return; }
+        if (spawns.size() < 2) { broadcast(m, "Настрой минимум 2 точки появления."); return; }
+        if (mode.equals("bedwars")) {
+            List<String> teams = config.keys("beds");
+            if (teams.size() < 2) { broadcast(m, "Для BedWars настрой минимум 2 кровати команд."); return; }
+            Collections.shuffle(teams);
+            for (int i=0;i<teams.size();i++) m.beds.put(teams.get(i), true);
+            int i=0;
+            for (UUID uuid : m.players) {
+                Player p=Bukkit.getPlayer(uuid); if (p==null) continue;
+                String team=teams.get(i++ % teams.size()); m.team.put(uuid, team); playerTeam.put(uuid,team);
+                p.teleport(config.location("spawns."+team)); p.setGameMode(GameMode.SURVIVAL);
+                p.sendMessage(ChatColor.GREEN+"BedWars: команда "+team);
+            }
+        } else {
+            Collections.shuffle(spawns); int i=0;
+            for (UUID uuid : m.players) {
+                Player p=Bukkit.getPlayer(uuid); if (p==null) continue;
+                p.teleport(config.location("spawns."+spawns.get(i++ % spawns.size()))); p.setGameMode(GameMode.SURVIVAL);
+            }
+            refillChests(id);
+        }
+        m.running=true; broadcast(m, mode.equals("bedwars") ? "BedWars начался!" : "SkyWars начался!");
+    }
+
+    private void refillChests(String id) {
+        for (String raw : getConfig().getStringList("arenas."+id+".chests")) {
+            Location loc=parseBlock(raw); if (loc==null) continue;
+            Block b=loc.getBlock(); if (!(b.getState() instanceof Chest chest)) continue;
+            chest.getBlockInventory().clear();
+            Material[] loot={Material.STONE_SWORD,Material.IRON_SWORD,Material.BOW,Material.ARROW,Material.COOKED_BEEF,Material.GOLDEN_APPLE,Material.IRON_INGOT,Material.OAK_PLANKS,Material.WATER_BUCKET};
+            for (int i=0;i<3;i++) chest.getBlockInventory().addItem(new ItemStack(loot[random.nextInt(loot.length)],1+random.nextInt(4)));
+        }
+    }
+
+    @EventHandler public void onBedBreak(BlockBreakEvent e) {
+        String id=playerArena.get(e.getPlayer().getUniqueId()); if (id==null) return;
+        Match m=matches.get(id); if (m==null || !m.running || !m.mode.equals("bedwars")) return;
+        for (String team : new ArrayList<>(m.beds.keySet())) {
+            Location bed=parseBlock(getConfig().getString("arenas."+id+".beds."+team));
+            if (bed!=null && bed.getWorld().equals(e.getBlock().getWorld()) && bed.distance(e.getBlock().getLocation())<=1.5 && m.beds.get(team)) {
+                if (team.equals(playerTeam.get(e.getPlayer().getUniqueId()))) { e.setCancelled(true); e.getPlayer().sendMessage("Нельзя ломать свою кровать."); return; }
+                m.beds.put(team,false); broadcast(m,"Кровать команды "+team+" уничтожена!"); return;
+            }
+        }
+    }
+
+    @EventHandler public void onDeath(org.bukkit.event.entity.PlayerDeathEvent e) {
+        Player p=e.getEntity(); String id=playerArena.get(p.getUniqueId()); if (id==null) return;
+        Match m=matches.get(id); if (m==null || !m.running) return;
+        if (m.mode.equals("bedwars") && m.beds.getOrDefault(playerTeam.get(p.getUniqueId()),false)) {
+            Bukkit.getScheduler().runTaskLater(this,()->{ if(p.isOnline() && playerArena.containsKey(p.getUniqueId())) { p.spigot().respawn(); p.teleport(readLocation("arenas."+id+".spawns."+playerTeam.get(p.getUniqueId()))); } },1L);
+        } else eliminate(p,"Выбывает из игры.");
+    }
+
+    @EventHandler public void onRespawn(PlayerRespawnEvent e) {
+        String id=playerArena.get(e.getPlayer().getUniqueId()); if (id==null) { Location l=readLocation("lobby"); if(l!=null)e.setRespawnLocation(l); return; }
+        Match m=matches.get(id);
+        if (m!=null && m.mode.equals("bedwars") && m.beds.getOrDefault(playerTeam.get(e.getPlayer().getUniqueId()),false))
+            e.setRespawnLocation(readLocation("arenas."+id+".spawns."+playerTeam.get(e.getPlayer().getUniqueId())));
+    }
+
+    private void eliminate(Player p,String reason) {
+        String id=playerArena.remove(p.getUniqueId()); playerTeam.remove(p.getUniqueId());
+        if (id==null) return; Match m=matches.get(id); if(m==null)return;
+        m.players.remove(p.getUniqueId()); broadcast(m,p.getName()+" "+reason);
+        if (p.isOnline()) Bukkit.getScheduler().runTask(this,()->sendLobby(p));
+        if (m.running && m.players.size()<=1) finish(m,m.players.isEmpty()?null:Bukkit.getPlayer(m.players.iterator().next()),"Игра завершена.");
+    }
+    private void finish(Match m,Player winner,String message) {
+        broadcast(m,message+(winner==null?"":" Победитель: "+winner.getName()));
+        for(UUID u:new ArrayList<>(m.players)){ Player p=Bukkit.getPlayer(u); playerArena.remove(u);playerTeam.remove(u);if(p!=null)sendLobby(p);}
+        m.players.clear();m.running=false;m.beds.clear();m.team.clear();matches.remove(m.id);
+    }
+    private void broadcast(Match m,String msg){ for(UUID u:m.players){Player p=Bukkit.getPlayer(u);if(p!=null)p.sendMessage(ChatColor.LIGHT_PURPLE+"KAFEN » "+ChatColor.GRAY+msg);} }
+    private static final class Match {
+        final String id,mode; final Set<UUID> players=new LinkedHashSet<>(); final Map<String,Boolean>beds=new HashMap<>(); final Map<UUID,String>team=new HashMap<>(); boolean running;
+        Match(String id,String mode){this.id=id;this.mode=mode;}
+    }
+    private static final class ConfigurationSectionView {
+        final KafenNetwork plugin; final String path;
+        ConfigurationSectionView(KafenNetwork p,String path){plugin=p;this.path=path;}
+        List<String> keys(String child){ if(!plugin.getConfig().isConfigurationSection(path+"."+child))return new ArrayList<>(); return new ArrayList<>(plugin.getConfig().getConfigurationSection(path+"."+child).getKeys(false));}
+        Location location(String child){return plugin.readLocation(path+"."+child);}
+    }
+}

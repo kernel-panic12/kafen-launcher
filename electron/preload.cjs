@@ -1,5 +1,8 @@
 const {contextBridge,ipcRenderer}=require("electron");
 contextBridge.exposeInMainWorld("kafen",{
+ minimizeWindow:()=>ipcRenderer.invoke("window:minimize"),
+ toggleMaximizeWindow:()=>ipcRenderer.invoke("window:toggle-maximize"),
+ closeWindow:()=>ipcRenderer.invoke("window:close"),
  getSettings:()=>ipcRenderer.invoke("settings:get"),
  saveSettings:value=>ipcRenderer.invoke("settings:save",value),
  openGameLog:profileId=>ipcRenderer.invoke("logs:open",profileId),

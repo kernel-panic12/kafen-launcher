@@ -305,7 +305,6 @@ async function launchVersion({versionId,username,javaPath,profileId="default",me
  });
  child.on("error",error=>{
   logStream.write("\n[KAFEN] Ошибка запуска Java: "+String(error.message||error)+"\n");
-  logStream.end();
   if(runningGame===child)runningGame=null;
  });
  await new Promise((resolve,reject)=>{
@@ -320,7 +319,7 @@ function requiredJavaMajor(meta,versionId){
  const m=String(versionId).match(/^(\d+)\.(\d+)(?:\.(\d+))?/);
  if(!m)return 17;
  const major=Number(m[1]),minor=Number(m[2]),patch=Number(m[3]||0);
- if(major===1&&minor>=20&&patch>=5)return 21;
+ if(major===1&&(minor>20||(minor===20&&patch>=5)))return 21;
  if(major===1&&minor>=18)return 17;
  if(major===1&&minor===17)return 16;
  return 8;

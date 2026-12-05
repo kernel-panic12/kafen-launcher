@@ -2,6 +2,9 @@ export {};
 declare global {
  interface Window {
   kafen?: {
+   getSettings():Promise<{username:string;javaPath:string;memoryMb:number;clientId:string;loaderType:"fabric"|"forge"|"quilt"}>;
+   saveSettings(value:{username:string;javaPath:string;memoryMb:number;clientId:string;loaderType:"fabric"|"forge"|"quilt"}):Promise<{username:string;javaPath:string;memoryMb:number;clientId:string;loaderType:"fabric"|"forge"|"quilt"}>;
+   openGameLog():Promise<{ok:boolean}>;
    checkForUpdates():Promise<unknown>;
    downloadUpdate():Promise<unknown>;
    installUpdate():Promise<{ok:boolean}>;

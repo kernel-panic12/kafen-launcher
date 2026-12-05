@@ -1,6 +1,6 @@
-# KAFEN Launcher
+# Kafen Launcher
 
-**KAFEN Launcher** — независимый лаунчер Minecraft Java Edition для Windows 10/11 и Linux с фиолетовым интерфейсом и бесплатным базовым функционалом.
+**Kafen Launcher** — независимый лаунчер Minecraft Java Edition для Windows 10/11 и Linux с фиолетовым интерфейсом и бесплатным базовым функционалом.
 
 ## Реализовано в desktop-версии 0.7.0 Preview
 

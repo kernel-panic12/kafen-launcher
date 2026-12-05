@@ -2,6 +2,9 @@ export {};
 declare global {
  interface Window {
   kafen?: {
+   minimizeWindow():Promise<boolean>;
+   toggleMaximizeWindow():Promise<boolean>;
+   closeWindow():Promise<boolean>;
    getSettings():Promise<{username:string;javaPath:string;memoryMb:number;clientId:string;loaderType:"fabric"|"forge"|"quilt"}>;
    saveSettings(value:{username:string;javaPath:string;memoryMb:number;clientId:string;loaderType:"fabric"|"forge"|"quilt"}):Promise<{username:string;javaPath:string;memoryMb:number;clientId:string;loaderType:"fabric"|"forge"|"quilt"}>;
    openGameLog(profileId:string):Promise<{ok:boolean}>;

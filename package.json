@@ -33,7 +33,7 @@
   },
   "build": {
     "appId": "com.kafen.launcher",
-    "productName": "KAFEN Launcher",
+    "productName": "Kafen Launcher",
     "asar": true,
     "directories": {
       "output": "release"
@@ -48,7 +48,7 @@
       "target": [
         "nsis"
       ],
-      "artifactName": "KAFEN-Launcher-${version}-Setup.${ext}",
+      "artifactName": "Kafen-Launcher-${version}-Setup.${ext}",
       "icon": "build/icon.ico"
     },
     "nsis": {
@@ -63,7 +63,7 @@
       "displayLanguageSelector": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "KAFEN Launcher",
+      "shortcutName": "Kafen Launcher",
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false
     },
@@ -84,5 +84,5 @@
       }
     ]
   },
-  "description": "KAFEN Launcher — Minecraft Java launcher for Windows and Linux with profiles, automatic Java setup, mod loaders and saved settings"
+  "description": "Kafen Launcher — Minecraft Java launcher for Windows and Linux with profiles, automatic Java setup, mod loaders and saved settings"
 }

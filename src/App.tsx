@@ -310,7 +310,7 @@ export default function App() {
   return (
     <main className="app-shell">
       <header className="topbar app-titlebar">
-        <a className="brand" href="#home"><span className="brand-mark">K</span><span><b>KAFEN</b><small>LAUNCHER</small></span></a>
+        <a className="brand" href="#home"><span className="brand-mark"><img src="/kafen-icon.svg" alt="" /></span><span><b>KAFEN</b><small>LAUNCHER</small></span></a>
         <div className="titlebar-center"><span className="titlebar-dot" /> MINECRAFT JAVA LAUNCHER <span className="titlebar-version">0.7.0</span></div>
         <div className="titlebar-actions">
           <span className="build-tag">{desktop ? "PREVIEW" : "WEB HUB"}</span>

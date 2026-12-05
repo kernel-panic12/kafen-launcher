@@ -413,17 +413,52 @@ async function writeLauncherSettings(value){
  return settings;
 }
 
+let splashWindow=null,startupFinished=false;
+function setSplashProgress(percent,message){
+ if(!splashWindow||splashWindow.isDestroyed()||splashWindow.webContents.isLoading())return;
+ const p=Math.max(0,Math.min(100,Number(percent)||0));
+ const safeMessage=JSON.stringify(String(message||"Загрузка…"));
+ splashWindow.webContents.executeJavaScript(`window.kafenSplashUpdate&&window.kafenSplashUpdate(${p},${safeMessage})`).catch(()=>{});
+}
+function finishStartup(){
+ if(startupFinished)return;
+ startupFinished=true;
+ setSplashProgress(100,"Готово");
+ setTimeout(()=>{
+  if(mainWindow&&!mainWindow.isDestroyed())mainWindow.show();
+  if(splashWindow&&!splashWindow.isDestroyed())splashWindow.close();
+  splashWindow=null;
+ },320);
+}
 function createWindow(){
+ splashWindow=new BrowserWindow({
+  width:650,height:190,resizable:false,maximizable:false,minimizable:false,
+  center:true,show:false,backgroundColor:"#24242a",title:"Kafen Launcher • 10% • Запуск приложения",
+  icon:path.join(__dirname,"..","build","icon.ico"),
+  autoHideMenuBar:true,webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true}
+ });
+ splashWindow.setMenu(null);
+ splashWindow.once("ready-to-show",()=>splashWindow&&!splashWindow.isDestroyed()&&splashWindow.show());
+ splashWindow.webContents.once("did-finish-load",()=>{
+  setSplashProgress(35,"Подготовка компонентов…");
+  setTimeout(()=>setSplashProgress(75,"Загрузка библиотек и интерфейса…"),180);
+ });
+ splashWindow.loadFile(path.join(__dirname,"splash.html")).catch(()=>{});
  mainWindow=new BrowserWindow({
   width:1360,height:860,minWidth:980,minHeight:680,
-  backgroundColor:"#0b0812",frame:false,autoHideMenuBar:true,
+  backgroundColor:"#0b0812",frame:false,autoHideMenuBar:true,show:false,
   title:"Kafen Launcher",
   icon:path.join(__dirname,"..","build","icon.ico"),
   webPreferences:{preload:path.join(__dirname,"preload.cjs"),contextIsolation:true,nodeIntegration:false,sandbox:true}
  });
  mainWindow.setMenu(null);
+ mainWindow.once("ready-to-show",finishStartup);
+ mainWindow.webContents.on("did-fail-load",(_event,_code,_description,_url,isMainFrame)=>{
+  if(isMainFrame)finishStartup();
+ });
  const u=process.env.VITE_DEV_SERVER_URL;
- if(u)mainWindow.loadURL(u);else mainWindow.loadFile(path.join(__dirname,"..","dist","index.html"));
+ const loading=u?mainWindow.loadURL(u):mainWindow.loadFile(path.join(__dirname,"..","dist","index.html"));
+ loading.catch(()=>finishStartup());
 }
 ipcMain.handle("window:minimize",()=>{mainWindow?.minimize();return true});
 ipcMain.handle("window:toggle-maximize",()=>{if(!mainWindow)return false;if(mainWindow.isMaximized())mainWindow.unmaximize();else mainWindow.maximize();return mainWindow.isMaximized()});

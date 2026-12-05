@@ -266,7 +266,7 @@ export default function App() {
         <aside className="home-quick-panel">
           <div className="quick-profile">
             <span className="quick-avatar">K</span>
-            <div><small>АКТИВНЫЙ ПРОФИЛЬ</small><strong>{profiles.find(p => p.id === profileId)?.name || "Основной профиль"}</strong></div>
+            <div className="quick-profile-select"><small>АКТИВНЫЙ ПРОФИЛЬ</small><select value={profileId} disabled={!desktop || profileBusy} onChange={e => { setProfileId(e.target.value); setSelected(null); setError(""); }} aria-label="Быстро выбрать профиль">{profiles.map(profile => <option key={profile.id} value={profile.id}>{profile.name}</option>)}</select></div>
           </div>
           <div className="quick-stat"><span>Версия</span><strong>{selected?.id || "Не выбрана"}</strong></div>
           <div className="quick-stat"><span>Состояние</span><strong>{selected ? (isInstalled ? "Установлена" : "Не установлена") : "Ожидает выбора"}</strong></div>

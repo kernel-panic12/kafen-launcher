@@ -413,7 +413,22 @@ async function writeLauncherSettings(value){
  return settings;
 }
 
-function createWindow(){mainWindow=new BrowserWindow({width:1200,height:820,minWidth:850,minHeight:620,backgroundColor:"#080610",webPreferences:{preload:path.join(__dirname,"preload.cjs"),contextIsolation:true,nodeIntegration:false,sandbox:true}});const u=process.env.VITE_DEV_SERVER_URL;if(u)mainWindow.loadURL(u);else mainWindow.loadFile(path.join(__dirname,"..","dist","index.html"))}
+function createWindow(){
+ mainWindow=new BrowserWindow({
+  width:1360,height:860,minWidth:980,minHeight:680,
+  backgroundColor:"#0b0812",frame:false,autoHideMenuBar:true,
+  title:"KAFEN Launcher",
+  icon:path.join(__dirname,"..","build","icon.ico"),
+  webPreferences:{preload:path.join(__dirname,"preload.cjs"),contextIsolation:true,nodeIntegration:false,sandbox:true}
+ });
+ mainWindow.setMenu(null);
+ const u=process.env.VITE_DEV_SERVER_URL;
+ if(u)mainWindow.loadURL(u);else mainWindow.loadFile(path.join(__dirname,"..","dist","index.html"));
+}
+ipcMain.handle("window:minimize",()=>{mainWindow?.minimize();return true});
+ipcMain.handle("window:toggle-maximize",()=>{if(!mainWindow)return false;if(mainWindow.isMaximized())mainWindow.unmaximize();else mainWindow.maximize();return mainWindow.isMaximized()});
+ipcMain.handle("window:close",()=>{mainWindow?.close();return true});
+
 ipcMain.handle("settings:get",()=>readLauncherSettings());
 ipcMain.handle("settings:save",(_e,value)=>writeLauncherSettings(value));
 ipcMain.handle("logs:open",async(_e,profileId)=>{

@@ -12,7 +12,7 @@ const extract = require("extract-zip");
 const { autoUpdater } = require("electron-updater");
 autoUpdater.autoDownload = false;
 autoUpdater.autoInstallOnAppQuit = true;
-autoUpdater.allowPrerelease = false;
+autoUpdater.allowPrerelease = true;
 const execFileAsync = promisify(execFile);
 let mainWindow, activeInstall = false, runningGame = null, microsoftAuth = null;
 const ROOT = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";

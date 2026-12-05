@@ -1,0 +1,15 @@
+name: KafenNetwork
+version: 0.1.0
+main: network.kafen.KafenNetwork
+api-version: '1.21'
+author: KAFEN Project
+description: Lobby, game selector, and starter BedWars/SkyWars modes.
+commands:
+  kafen:
+    description: KAFEN NETWORK management and navigation
+    usage: /kafen
+    aliases: [kn]
+permissions:
+  kafen.admin:
+    description: Configure KAFEN lobby and arenas
+    default: op

@@ -24,5 +24,8 @@ contextBridge.exposeInMainWorld("kafen",{
  startMicrosoftLogin:clientId=>ipcRenderer.invoke("auth:start",clientId),
  pollMicrosoftLogin:()=>ipcRenderer.invoke("auth:poll"),
  getMicrosoftAccount:()=>ipcRenderer.invoke("auth:account"),
- logoutMicrosoft:()=>ipcRenderer.invoke("auth:logout")
+ logoutMicrosoft:()=>ipcRenderer.invoke("auth:logout"),
+ loginEly:args=>ipcRenderer.invoke("auth:ely-login",args),
+ getElyAccount:()=>ipcRenderer.invoke("auth:ely-account"),
+ logoutEly:()=>ipcRenderer.invoke("auth:ely-logout")
 });

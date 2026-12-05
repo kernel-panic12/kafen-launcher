@@ -69,5 +69,5 @@
       }
     ]
   },
-  "description": "KAFEN Launcher — независимый лаунчер Minecraft Java Edition для Windows и Linux"
+  "description": "KAFEN Launcher — Minecraft Java launcher for Windows and Linux with profiles, automatic Java setup, mod loaders and saved settings"
 }

@@ -3,6 +3,7 @@ arenas: {}
 settings:
   min-players: 2
   countdown-seconds: 15
+  generator-interval-seconds: 4
   lobby-item-slot: 4
 donations:
   # Привилегии пока выдаются администраторами вручную.
